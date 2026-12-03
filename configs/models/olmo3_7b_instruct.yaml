@@ -1,0 +1,11 @@
+name: olmo3_7b_instruct
+repo: allenai/Olmo-3-7B-Instruct
+revision: 6e5971d9eba42665f5bd5a0fcf047f299ce1dccc
+adapter: olmo3
+adapter_kwargs: {think_model: false}
+engine: {tp: 1, max_model_len: 65536, gpu_memory_utilization: 0.90, enable_prefix_caching: true}
+modes:
+  nothink:
+    thinking: false
+    sampling: {temperature: 0.6, top_p: 0.95}
+    caps: {default: 16384}

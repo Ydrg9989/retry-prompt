@@ -1,0 +1,13 @@
+# Edited attempts (paper Appendix C, "Edits"; Table "experiments": "Edited attempts"): the first 300 wrong
+# attempts as full attempts without the note, each unedited and in up to six edited copies
+# (the edits are in retry_prompt/edits.py).
+kind: retries
+store: carry_edits
+settings: [qwen35_9b.think, gptoss_20b.high, olmo3_7b_think.think, qwen35_9b.nothink, olmo3_7b_instruct.nothink]
+attempts: wrong
+first: 300
+edits: [conclusion_redirected, confidence_stripped, conclusion_removed, w_mentions_reduced, sentences_shuffled,
+        confidence_added]
+conditions: [trace]
+samples: 2
+seed: 0

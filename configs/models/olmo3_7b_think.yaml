@@ -1,0 +1,11 @@
+name: olmo3_7b_think
+repo: allenai/Olmo-3-7B-Think
+revision: d97e442d7cc678210054dbcc9b440894d62c89a4
+adapter: olmo3
+adapter_kwargs: {think_model: true}
+engine: {tp: 1, max_model_len: 65536, gpu_memory_utilization: 0.90, enable_prefix_caching: true}
+modes:
+  think:
+    thinking: true
+    sampling: {temperature: 0.6, top_p: 0.95}
+    caps: {default: 32768, by_kind: {integer: 61440, expression: 61440}}

@@ -1,0 +1,12 @@
+# Three retries in the chat history (in the released tables; not reported in the paper): as three_retries.yaml,
+# with every attempt so far as an earlier assistant turn, its reasoning dropped or kept, each followed by the
+# note. The first retry is the stored one of chat_history.yaml.
+kind: rounds
+store: stageD/E38
+settings: [qwen35_9b.think, gptoss_20b.high, olmo3_7b_think.think]
+of: chat_history
+arms: [pt_final_note, pt_trace_note]
+rounds: [2, 3]
+skip: [control strings]
+seed: 0
+seed_salt: ":stageD:r{round}"

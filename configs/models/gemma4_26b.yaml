@@ -1,0 +1,17 @@
+name: gemma4_26b
+repo: google/gemma-4-26B-A4B-it
+revision: 4d7ae4984b7db7de8f8457170b3f1a419ee76d52
+adapter: gemma4
+engine: {tp: 1, max_model_len: 81920, gpu_memory_utilization: 0.90, enable_prefix_caching: true,
+         extra: {limit_mm_per_prompt: {image: 0, audio: 0}}}
+modes:
+  think:
+    thinking: true
+    template_kwargs: {enable_thinking: true}
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 64}
+    caps: {default: 32768, by_kind: {integer: 65536, expression: 65536}}
+  nothink:
+    thinking: false
+    template_kwargs: {enable_thinking: false}
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 64}
+    caps: {default: 16384}

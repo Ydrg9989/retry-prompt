@@ -1,0 +1,17 @@
+name: qwen35_9b
+repo: Qwen/Qwen3.5-9B
+revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+adapter: qwen35
+engine: {tp: 1, max_model_len: 81920, gpu_memory_utilization: 0.90, enable_prefix_caching: true,
+         extra: {language_model_only: true, limit_mm_per_prompt: {image: 0, video: 0}}}
+modes:
+  think:
+    thinking: true
+    template_kwargs: {enable_thinking: true}
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0, presence_penalty: 1.5}
+    caps: {default: 32768, by_kind: {integer: 65536, expression: 65536}}
+  nothink:
+    thinking: false
+    template_kwargs: {enable_thinking: false}
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0, presence_penalty: 1.5}
+    caps: {default: 16384}

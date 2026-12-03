@@ -1,0 +1,10 @@
+# Chat history with the note on the two larger models (paper Section 4.1, added with the author response;
+# Table "experiments": "Chat history, larger models"): all wrong attempts, two retries.
+kind: retries
+store: stageD/E20scale/E20
+settings: [qwen35_27b.think, gptoss_120b.high]
+attempts: wrong
+conditions: [pt_final_note, pt_trace_note]
+skip: [final response quotes the reasoning, control strings, note sentences]
+samples: 2
+seed: 0

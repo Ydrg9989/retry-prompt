@@ -1,0 +1,11 @@
+name: gptoss_20b
+repo: openai/gpt-oss-20b
+revision: 6cee5e81ee83917806bbde320786a8fb61efebee
+adapter: gptoss
+engine: {tp: 1, max_model_len: 81920, gpu_memory_utilization: 0.90, enable_prefix_caching: true}
+modes:
+  high:
+    thinking: true
+    template_kwargs: {reasoning_effort: high}
+    sampling: {temperature: 1.0, top_p: 1.0}
+    caps: {default: 65536}

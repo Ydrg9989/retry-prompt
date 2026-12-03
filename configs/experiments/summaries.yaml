@@ -1,0 +1,6 @@
+# The summary a setting writes of its own attempt: one extra call per sampled attempt (paper Section 3).
+# The condition "summary" shows it.
+kind: summaries
+store: aux
+max_tokens: 4096
+seed: 0

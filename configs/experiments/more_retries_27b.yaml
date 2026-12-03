@@ -1,0 +1,11 @@
+# More retries at 27B (paper Table "experiments": "More retries at 27B"): four more retries of the central
+# comparison for Qwen3.5-27B, which has 73 wrong attempts. The prompts are those of conditions.yaml; the salt
+# gives the retries other seeds.
+kind: retries
+store: stageC/E25
+settings: [qwen35_27b.think]
+attempts: wrong
+conditions: [final_verdict, trace_verdict]
+samples: 4
+seed: 0
+seed_salt: ":E25"

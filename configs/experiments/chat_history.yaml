@@ -1,0 +1,13 @@
+# Chat history with and without the note (paper Section 4.1 "Chat history", Figure "central", Section 4.3;
+# Table "experiments": "Chat history with the note"): the attempt as an earlier assistant turn, its reasoning
+# dropped or kept as the model wrote it, on all wrong attempts and on the 200 correct attempts of the false note.
+kind: retries
+store: stageC/E20
+settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think]
+attempts: wrong
+with_attempts_of: false_note
+conditions: [pt_final, pt_final_note, pt_trace, pt_trace_note]
+not_run: {gemma4_26b.think: [pt_trace, pt_trace_note]}  # it ran later with a lower cap: chat_history_gemma_kept.yaml
+skip: [final response quotes the reasoning, control strings, note sentences]
+samples: 2
+seed: 0

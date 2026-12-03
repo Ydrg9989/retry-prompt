@@ -1,0 +1,12 @@
+# Encyclopedia text (paper Section 4.2, Table "controls" and Appendix C; Table "experiments": "Encyclopedia text"):
+# text on the subject of the problem's task family, as long as the reasoning and in its place, then the attempt's
+# own final response and the note.
+kind: retries
+store: stageD/E35
+settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think]
+attempts: wrong
+conditions: [domain_trace_verdict]
+skip: [control strings, note sentences]
+samples: 2
+seed: 0
+seed_salt: ":stageD"

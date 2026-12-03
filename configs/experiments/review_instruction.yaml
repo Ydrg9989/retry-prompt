@@ -1,0 +1,10 @@
+# The review instruction (paper Appendix C; Table "experiments": "Review instruction"): the full attempt followed
+# by "Review the previous attempt, ..." instead of "Solve the problem.", on the first 300 sampled attempts.
+kind: retries
+store: carry_frame
+settings: [qwen35_9b.think, gptoss_20b.high, olmo3_7b_think.think, qwen35_9b.nothink, olmo3_7b_instruct.nothink]
+first: 300
+conditions: [trace]
+instruction: review
+samples: 2
+seed: 0

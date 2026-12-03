@@ -1,0 +1,13 @@
+# Equal output budgets for Qwen3.5-9B: the requests of the full attempt, with and without the note, whose prompt
+# and output cap do not fit into the context window are run again under a larger window. They are not continued,
+# because a continuation would count the presence penalty of Qwen3.5 from its own first token only.
+kind: retries
+store: stageC/E19b
+settings: [qwen35_9b.think]
+conditions: [trace, trace_verdict]
+only_wrong: [trace_verdict]  # as in conditions.yaml
+only_cut_by_window: true
+window: {qwen35_9b.think: 131072}
+samples: 2
+seed: 0
+seed_salt: ":E19b"

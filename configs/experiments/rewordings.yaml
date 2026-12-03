@@ -1,0 +1,10 @@
+# Rewordings (paper Section 4.1 and Appendix B; Table "experiments": "Rewordings"): the central comparison,
+# final response + note against full attempt + note, in two other wordings of the passage and the note.
+kind: retries
+store: stageC/E21
+settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think]
+attempts: wrong
+conditions: [final_note_w2, trace_note_w2, final_note_w3, trace_note_w3]
+skip: [final response quotes the reasoning, control strings, note sentences]
+samples: 2
+seed: 0

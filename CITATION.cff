@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this code or its data, please cite the paper."
+title: "Showing the Reasoning Hinders Correction: What a Language Model Should See When It Retries"
+type: software
+version: 0.0.1
+license: Apache-2.0
+authors:
+  - family-names: Borjigin
+    given-names: Yiderigun
+    affiliation: Saarland University
+  - family-names: Cyron
+    given-names: Christian J.
+    affiliation: Hamburg University of Technology
+  - family-names: Aydin
+    given-names: Roland
+    affiliation: "Saarland University; German Research Center for Artificial Intelligence (DFKI)"
