@@ -1,0 +1,10 @@
+# Unrelated text + answer, with and without the note (paper Section 4.2 and Appendix C; Table "experiments":
+# "Unrelated text + answer (+ note)"): text from a novel as long as the attempt, then the attempt's answer.
+kind: retries
+store: carry_floor
+settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think,
+           qwen35_9b.nothink, gemma4_26b.nothink, olmo3_7b_instruct.nothink]
+attempts: wrong
+conditions: [floor_neutral_answer, floor_neutral_answer_verdict]
+samples: 2
+seed: 0

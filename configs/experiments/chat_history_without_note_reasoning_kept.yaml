@@ -1,0 +1,10 @@
+# The same as chat_history_without_note.yaml with the reasoning kept in the earlier assistant turn, for the chat
+# templates that have a place for it (Olmo-3-7B-Instruct has no reasoning: its place stays empty).
+kind: retries
+store: carry_place
+settings: [gptoss_20b.high, olmo3_7b_think.think, olmo3_7b_instruct.nothink]
+first: 300
+conditions: [trace]
+layout: native
+samples: 2
+seed: 0
