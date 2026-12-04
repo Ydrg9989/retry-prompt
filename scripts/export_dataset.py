@@ -311,7 +311,8 @@ configs:
 # Showing the Reasoning Hinders Correction: model outputs
 
 The model outputs of **Showing the Reasoning Hinders Correction: What a Language Model Should See When It Retries**
-(Borjigin, Cyron and Aydin). Paper: TODO(release). Code and the analysis tables: TODO(release).
+(Borjigin, Cyron and Aydin). Paper: TODO(release). Code and the analysis tables:
+[Ydrg9989/retry-prompt](https://github.com/Ydrg9989/retry-prompt).
 
 When a verifier judges a reasoning model's attempt incorrect and the model tries again, the retry prompt decides
 what the model sees of its attempt. This dataset holds every first attempt and every retry of the runs the paper

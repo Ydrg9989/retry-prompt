@@ -2,7 +2,7 @@
 
 Code and data for **Showing the Reasoning Hinders Correction: What a Language Model Should See When It Retries**
 by Yiderigun Borjigin, Christian J. Cyron and Roland Aydin.
-Paper: TODO(release). Model outputs: TODO(release) (Hugging Face dataset).
+Paper: TODO(release). Model outputs: [Yiderigun/retry-prompt-outputs](https://huggingface.co/datasets/Yiderigun/retry-prompt-outputs) (Hugging Face dataset).
 
 When a verifier judges a reasoning model's attempt incorrect and the model tries again, a retry prompt that shows
 the attempt's final response with a note that it was judged incorrect fixes 27% of wrong attempts; adding the
@@ -180,7 +180,7 @@ answer is its option letter.
 `data/release/SHA256SUMS` holds their checksums. `scripts/export_tables.py` writes them from the stored outputs
 (about five minutes).
 
-**Model outputs.** TODO(release): the link to the dataset `Yiderigun/retry-prompt-outputs` (2.2 GB; CC BY-NC-SA
+**Model outputs.** The dataset [Yiderigun/retry-prompt-outputs](https://huggingface.co/datasets/Yiderigun/retry-prompt-outputs) (2.2 GB; CC BY-NC-SA
 4.0). Four subsets, one parquet file per run and setting: `retries` and `first_attempts` (the rows of the two tables
 above, with the reasoning and the final response), `summaries` and `judgments`. A GPQA-Diamond row has placeholders
 for its texts. Its card lists the columns; `scripts/export_dataset.py` wrote it from the stored outputs.
