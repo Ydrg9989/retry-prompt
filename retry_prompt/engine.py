@@ -23,10 +23,8 @@ from typing import Any, Protocol
 from retry_prompt.settings import EngineCfg, Sampling
 from retry_prompt.store import stored_samples, write_records
 
+
 # ---- requests and engines ------------------------------------------------------------------------------------------
-LOGPROB_TAIL = 256  # top-5 logprobs are kept for the last N output tokens (the final-answer span lives there)
-
-
 @dataclass(frozen=True)
 class GenRequest:
     request_id: str
@@ -46,8 +44,6 @@ class RawSample:
     text: str  # decoded with skip_special_tokens=False so reasoning delimiters survive
     n_output_tokens: int
     finish_reason: str  # "stop" | "length" | other engine reasons
-    # for each of the last LOGPROB_TAIL tokens, its five likeliest tokens as (token id, logprob)
-    tail_top_logprobs: list[list[tuple[int, float]]] | None
     latency_s: float
 
 
@@ -96,15 +92,12 @@ class FakeEngine:
                     f"fake reasoning for {r.request_id[:8]} sample {i}\n</think>\n\n" if self.thinking else ""
                 ) + f"The answer is \\boxed{{{answer}}}."
                 ids = [int(b) for b in hashlib.sha256(text.encode()).digest()[:12]]
-                out.append(RawSample(r.request_id, i, ids, text, len(ids), "stop", None, 0.0))
+                out.append(RawSample(r.request_id, i, ids, text, len(ids), "stop", 0.0))
         return out
 
 
 class VllmEngine:
     def __init__(self, model_path: str, cfg: EngineCfg, seed: int = 0):
-        from retry_prompt.chat_templates import validate_model_weights
-
-        validate_model_weights(model_path)
         import vllm
         from vllm import LLM
 
@@ -141,7 +134,6 @@ class VllmEngine:
                     presence_penalty=s.presence_penalty,
                     repetition_penalty=s.repetition_penalty,
                     seed=r.seed,
-                    logprobs=5,
                     skip_special_tokens=False,
                     stop_token_ids=r.stop_token_ids or None,
                 )
@@ -152,12 +144,6 @@ class VllmEngine:
         out = []
         for r, o in zip(requests, outputs, strict=True):
             for c in o.outputs:
-                tail = None
-                if c.logprobs:
-                    tail = [
-                        sorted(((tid, lp.logprob) for tid, lp in step.items()), key=lambda x: -x[1])[:5]
-                        for step in c.logprobs[-LOGPROB_TAIL:]
-                    ]
                 out.append(
                     RawSample(
                         r.request_id,
@@ -166,7 +152,6 @@ class VllmEngine:
                         c.text,
                         len(c.token_ids),
                         str(c.finish_reason),
-                        tail,
                         latency,
                     )
                 )
@@ -301,7 +286,6 @@ def run(
         "git_commit": git_commit(),
         "code_sha256": source_code_sha256(),
         "gpus": [] if isinstance(engine, FakeEngine) else gpu_uuids(),
-        "logprob_tail": LOGPROB_TAIL,
         "n_requests_total": len(requests),
         "n_todo_this_worker": len(todo),
         "expected_samples": {r.request_id: r.n for r in todo},

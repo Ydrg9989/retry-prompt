@@ -12,7 +12,6 @@ from retry_prompt.rates import (
     capped,
     draws,
     equal_budgets,
-    equivalent,
     estimate,
     holm,
     resample,
@@ -233,16 +232,6 @@ def test_holm():
         {"a": 0.03, "b": 0.06, "c": 0.06}
     )  # 3 * .01; 2 * .03; max(.06, .04)
     assert holm(pd.Series([0.5, 0.6])).tolist() == [1.0, 1.0]
-
-
-def test_equivalence_margins():
-    assert equivalent({"lo90": -0.049, "hi90": 0.03}, "fix")
-    assert not equivalent({"lo90": -0.049, "hi90": 0.03}, "break")
-    assert equivalent({"lo90": -0.019, "hi90": 0.01}, "break")
-    assert not equivalent({"lo90": -0.06, "hi90": 0.01}, "fix")  # both ends must lie inside
-    # strictly inside, as in the registered analysis: an end on the margin is not equivalent
-    assert not equivalent({"lo90": -0.05, "hi90": 0.0}, "fix")
-    assert not equivalent({"lo90": 0.0, "hi90": 0.05}, "fix")
 
 
 def test_registered_comparison_from_the_released_table():

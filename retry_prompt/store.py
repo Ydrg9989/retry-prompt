@@ -57,10 +57,10 @@ def stored_samples(directory: Path) -> dict[str, set[int]]:
 
 
 def write_back(directory: Path, rows: Iterable[dict], runs: Iterable[dict]) -> None:
-    """Write rows of the outputs dataset (scripts/export_dataset.py) into a store directory, as the runs wrote them,
-    so that the request builder reads them as it reads the store: each record with its texts (and, for a retry
-    that a later run continues, the token ids and text of its output), its grade under verdicts/, and the run
-    manifests."""
+    """Write rows of the outputs dataset (huggingface.co/datasets/Yiderigun/retry-prompt-outputs) into a store
+    directory, as the runs wrote them, so that the request builder reads them as it reads the store: each record
+    with its texts (and, for a retry that a later run continues, the token ids and text of its output), its grade
+    under verdicts/, and the run manifests."""
     records, grades = [], []
     for row in rows:
         record = json.loads(row["record"]) | {
@@ -76,4 +76,4 @@ def write_back(directory: Path, rows: Iterable[dict], runs: Iterable[dict]) -> N
     if grades:
         write_records(Path(directory) / "verdicts", "dataset", grades)
     for run in runs:
-        (Path(directory) / f"run-{run['run_id']}.json").write_text(json.dumps(run, sort_keys=True))
+        (Path(directory) / f"run-{run['run_id']}.json").write_text(json.dumps(run))

@@ -1,0 +1,8 @@
+# The README's example: two retries of each wrong attempt with nothing added (fresh), and the paper's central
+# comparison: final response + note (final_verdict) against full attempt + note (trace_verdict).
+kind: retries
+store: example/retries
+attempts: wrong
+conditions: [fresh, final_verdict, trace_verdict]
+samples: 2
+seed: 0

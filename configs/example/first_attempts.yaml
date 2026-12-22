@@ -1,0 +1,8 @@
+# The README's example: eight first attempts at each of 40 generated knights-and-knaves puzzles, and the attempts
+# sampled from them for retries, at most one wrong and one correct attempt per puzzle.
+kind: first attempts
+store: example/first_attempts
+samples: 8
+seed: 0
+problems: {puzzles: ["kk:40:1000000"]}
+settings: {olmo3_7b_think.think: {problems: puzzles, wrong: 40, correct: 40}}

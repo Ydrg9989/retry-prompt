@@ -5,7 +5,11 @@
 
 Builds the experiment's requests (retry_prompt.requests.build) and generates those that the store does not hold yet,
 into <store>/<the experiment's store>/<setting>/. The experiment files of one directory belong together:
-first_attempts.yaml comes first, then the grading of its outputs, then summaries.yaml, then the retries.
+first_attempts.yaml comes first, then the grading of its outputs, then summaries.yaml, then the retries, and last the
+files that build on stored retries (their key `of` names them). Some retries show another model's attempt and need
+the first attempts of every setting. The paper's runs used one NVIDIA H200 (141 GB) per job.
+
+The first run of a model downloads its weights, at the revision in configs/models/, into the Hugging Face cache.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from retry_prompt import requests, settings  # noqa: E402
-from retry_prompt.chat_templates import resolve_snapshot  # noqa: E402
+from retry_prompt.chat_templates import model_files  # noqa: E402
 from retry_prompt.engine import FakeEngine, VllmEngine, run  # noqa: E402
 
 # stored in manifests and file names
@@ -31,7 +35,7 @@ def main() -> int:
     ap.add_argument("experiment", help="a file of configs/experiments/")
     ap.add_argument("--setting", required=True, help="one of the settings of first_attempts.yaml")
     ap.add_argument("--store", default=str(REPO / "store"))
-    ap.add_argument("--engine", default="vllm", choices=["vllm", "fake"])
+    ap.add_argument("--engine", default="vllm", choices=["vllm", "fake"], help="fake: made-up text, no GPU")
     ap.add_argument("--shard-size", type=int, default=2000, help="requests per stored file")
     ap.add_argument("--workers", type=int, default=1, help="split the requests across N independent engines")
     ap.add_argument("--worker-id", type=int, default=0)
@@ -53,9 +57,11 @@ def main() -> int:
             return FakeEngine(thinking=setting.spec.spec.thinking)
         asked = {"gpu_memory_utilization": a.gpu_mem, "max_model_len": window, "max_num_seqs": a.max_num_seqs}
         config = setting.config.engine.model_copy(update={k: v for k, v in asked.items() if v is not None})
-        return VllmEngine(
-            resolve_snapshot(setting.config.repo, setting.config.revision), config, experiment["seed"]
+        # the gpt-oss repositories hold their weights in two more formats, which vLLM does not read
+        weights = model_files(
+            setting.config.repo, setting.config.revision, ignore_patterns=["original/*", "metal/*"]
         )
+        return VllmEngine(weights, config, experiment["seed"])
 
     manifest = {
         "seed": experiment["seed"],
