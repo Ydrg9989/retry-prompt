@@ -11,15 +11,17 @@ of wrong attempts. When it also shows the attempt's reasoning, they fix 8%.
 
 ## Reproduce the paper
 
-Python 3.13, no GPU, about 15 seconds:
+Python 3.13, no GPU, about 20 seconds:
 
 ```bash
 pip install -e .
 python scripts/paper.py --out results
+python scripts/appendix.py --out results
 ```
 
-This recomputes the paper's numbers from the tables in `data/release/` and draws its result figures. The top of
-[scripts/paper.py](scripts/paper.py) says which output is which figure or table.
+Both read the tables in `data/release/`. [scripts/paper.py](scripts/paper.py) recomputes the numbers and draws the
+figures of the main text, [scripts/appendix.py](scripts/appendix.py) those of the appendix. The top of each file says
+which output is which figure or table.
 
 ## Run new retries
 
