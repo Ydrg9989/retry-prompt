@@ -78,7 +78,7 @@ def test_decoded_ids_round_trip_the_template_string(model_name):
 
 
 @pytest.mark.assets
-def test_history_placement_policy_is_explicit():
+def test_a_template_keeps_the_reasoning_of_an_earlier_turn_or_refuses_it():
     prior = [
         {"role": "system", "content": "sys"},
         {"role": "user", "content": "q"},

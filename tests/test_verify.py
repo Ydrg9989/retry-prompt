@@ -72,16 +72,17 @@ def test_categorize_math_gold_w_other_none():
     assert graded("I think 277") == ("none", False, None, "last_boxed")
 
 
-def test_categorize_mc_uses_option_text_through_permutation():
+def test_categorize_mc_reads_a_letter_as_the_option_it_names():
     it = item("mc", "helium", options=["neon", "helium", "argon", "xenon"])
-    shown = ["argon", "xenon", "helium", "neon"]  # permuted display order: helium is C
-    v = categorize(it, "Answer: C", truncated=False, reasoning_closed=True, shown_options=shown)
-    assert v.category == "gold" and v.parsed_answer == "helium"
-    v = categorize(it, "Answer: A", truncated=False, reasoning_closed=True, shown_options=shown, w="argon")
-    assert v.category == "w"
-    # without a shown order, the options of the problem
-    v = categorize(it, "Answer: B", truncated=False, reasoning_closed=True)
-    assert (v.category, v.correct, v.parsed_answer) == ("gold", True, "helium")
+
+    def graded(final, w=None):
+        v = categorize(it, final, truncated=False, reasoning_closed=True, w=w)
+        return v.category, v.correct, v.parsed_answer
+
+    assert graded("Answer: B") == ("gold", True, "helium")
+    assert graded("Answer: C", w="argon") == ("w", False, "argon")
+    assert graded("Answer: A", w="argon") == ("other", False, "neon")
+    assert graded("I am not sure") == ("none", False, None)
 
 
 def test_categorize_puzzle_via_checker():

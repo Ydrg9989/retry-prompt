@@ -120,11 +120,12 @@ def test_a_run_stores_each_sample_once_and_is_resumed(tmp_path, capsys):
         and manifest["gpus"] == []
     )
     assert manifest["finished"] >= manifest["started"] and len(manifest["code_sha256"]) == 64
-    assert (manifest["n_requests_total"], manifest["n_todo_this_worker"], manifest["logprob_tail"]) == (
-        1,
-        1,
-        256,
-    )
+    assert (manifest["n_requests_total"], manifest["n_todo_this_worker"]) == (1, 1)
+    # a record holds the engine's output, the fields of its request, and the split output
+    assert set(records[0]) == {
+        "request_id", "sample_idx", "token_ids", "text", "n_output_tokens", "finish_reason", "latency_s",
+        "carrier", "run_id", "modespec_hash", "reasoning_text", "final_text", "reasoning_closed", "truncated",
+    }  # fmt: skip
     (line,) = [json.loads(x) for x in (out.parent / "throughput.jsonl").read_text().splitlines()]
     assert (line["n_requests"], line["n_samples"], line["prompt_tokens"], line["output_tokens"]) == (
         1,

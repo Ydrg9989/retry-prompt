@@ -32,7 +32,6 @@ OUTCOME = [
     "finish_reason",
     "n_output_tokens",
 ]
-MARGINS = {"fix": 0.05, "break": 0.02}  # Section 3: equivalence within ±5 points for fixes, ±2 for breaks
 RESAMPLES, SEED = 2000, 0
 WEIGHTINGS = ("attempt weights", "every attempt once", "every setting once")
 
@@ -184,8 +183,3 @@ def holm(p: pd.Series) -> pd.Series:
     ordered = p.sort_values(kind="stable")
     adjusted = (ordered * np.arange(len(p), 0, -1)).cummax().clip(upper=1.0)
     return adjusted.reindex(p.index)
-
-
-def equivalent(result: dict, rate: str) -> bool:
-    """Equivalent to no difference: the 90% interval lies within the margin (two one-sided tests at 5%)."""
-    return -MARGINS[rate] < result["lo90"] and result["hi90"] < MARGINS[rate]

@@ -57,11 +57,8 @@ ignore = ["E501", "B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["-q", "-m", "not gpu and not assets and not torch and not generation"]
+addopts = ["-q", "-m", "not assets"]
 markers = [
-  "gpu: needs a GPU and prepared model weights",
-  "assets: needs explicitly prepared external datasets or tokenizers",
-  "torch: needs the optional PyTorch interpretability dependency",
-  "generation: needs optional vLLM dependencies, without necessarily needing a GPU",
+  "assets: needs the benchmarks or the models' tokenizers in the local Hugging Face cache (pytest -m assets)",
   "slow: long-running CPU tests",
 ]

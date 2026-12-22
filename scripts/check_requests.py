@@ -27,12 +27,20 @@ worker_id, shard_size, engine, ...). One row per group:
                request, compared with the stored record)
     equal      missing = 0, extra = 0 and fields = 0
 
-Run from the repository root with the tokenizers in the local Hugging Face cache (HF_HUB_OFFLINE=1). No GPU is used.
-Any attempt to create or write a file under the store raises (an audit hook), so a passing run has read it only.
+Run from the repository root with the tokenizers and the benchmarks in the local Hugging Face cache
+(HF_HUB_OFFLINE=1); GPQA-Diamond is gated, access is asked for on its page. No GPU is used. Any attempt to create or
+write a file under the store raises (an audit hook), so a passing run has read it only.
 
-Without store/, from the outputs dataset (scripts/export_dataset.py), whose GPQA rows have no text:
+On our stores every row is equal: 113,352 of 115,258 stored ids are rebuilt, and the others are relabelled (1,833),
+cut (64) or recut (9).
+
+Without store/, from a copy of the outputs dataset (huggingface.co/datasets/Yiderigun/retry-prompt-outputs):
 
     python scripts/check_requests.py --dataset <dataset dir> --store <new dir>
+
+The dataset withholds the texts of GPQA. A request that shows one is built with a placeholder and counts as missing
+and extra, so many rows are not equal and the script exits with 1: that is the expected result. 96,162 of the 115,194
+stored ids in the dataset are rebuilt; every other difference is on such a request, or on a relabelled or recut one.
 """
 
 from __future__ import annotations

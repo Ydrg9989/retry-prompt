@@ -8,13 +8,12 @@ builds on these classes where a condition keeps it.
 
 from __future__ import annotations
 
-import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from huggingface_hub import snapshot_download
+from huggingface_hub.errors import LocalEntryNotFoundError
 from openai_harmony import (
     Conversation,
     DeveloperContent,
@@ -29,48 +28,16 @@ from openai_harmony import (
 from transformers import AutoTokenizer
 
 # ---- the interface -------------------------------------------------------------------------------------------------
-HistoryPolicy = Literal["drops_reasoning", "inline_think", "reasoning_content", "harmony_analysis"]
-
 TOKENIZER_FILES = ["*.json", "*.jinja", "*.txt", "*.model", "*.tiktoken"]
 
 
-def resolve_snapshot(repo: str, revision: str) -> str:
-    """Local snapshot dir for a pinned revision. Offline-first (the weights are cached with pinned SHAs);
-    falls back to fetching only the tokenizer/template files when online."""
+def model_files(repo: str, revision: str, **patterns: list[str]) -> str:
+    """The local directory of a model at its pinned revision: from the Hugging Face cache, which also works without a
+    network, else downloaded. `patterns` (allow_patterns, ignore_patterns) says which of its files are needed."""
     try:
-        return snapshot_download(repo, revision=revision, local_files_only=True)
-    except Exception:  # noqa: BLE001 - any cache miss falls through to the network path
-        return snapshot_download(repo, revision=revision, allow_patterns=TOKENIZER_FILES)
-
-
-def validate_model_weights(path: str | Path) -> None:
-    """Fail before engine startup when a tokenizer-only cache lacks checkpoint files."""
-    root = Path(path)
-    indices = [root / "model.safetensors.index.json", root / "pytorch_model.bin.index.json"]
-    missing = []
-    for index in indices:
-        if index.is_file():
-            weight_map = json.loads(index.read_text())["weight_map"]
-            missing = sorted(
-                {
-                    name
-                    for name in weight_map.values()
-                    if not (root / name).is_file() or not (root / name).stat().st_size
-                }
-            )
-            if weight_map and not missing:
-                return
-            break
-    else:
-        if any(
-            p.is_file() and p.stat().st_size for p in (root / "model.safetensors", root / "pytorch_model.bin")
-        ):
-            return
-    detail = f" Missing shards: {', '.join(missing[:3])}." if missing else ""
-    raise FileNotFoundError(
-        f"Model weights are incomplete at {root}.{detail} Prepare the pinned checkpoint explicitly with "
-        "the model's pinned revision (configs/models/) before generating."
-    )
+        return snapshot_download(repo, revision=revision, local_files_only=True, **patterns)
+    except LocalEntryNotFoundError:
+        return snapshot_download(repo, revision=revision, **patterns)
 
 
 class UnsupportedPlacement(ValueError):
@@ -123,13 +90,11 @@ def split_channels(text: str) -> Split:
 
 class Adapter(ABC):
     name: str
-    history_policy: HistoryPolicy
 
-    def __init__(self, repo: str, revision: str, **kwargs: Any):
+    def __init__(self, repo: str, revision: str):
         self.repo = repo
-        self.revision = revision
-        self.path = resolve_snapshot(repo, revision)
-        self.tokenizer = AutoTokenizer.from_pretrained(self.path)
+        files = model_files(repo, revision, allow_patterns=TOKENIZER_FILES)
+        self.tokenizer = AutoTokenizer.from_pretrained(files)
 
     # ---- rendering -------------------------------------------------------------------------------
     @abstractmethod
@@ -160,51 +125,23 @@ class Adapter(ABC):
         return []
 
 
-# ---- Qwen3.5 -------------------------------------------------------------------------------------------------------
+# ---- Qwen3.5 and Gemma 4 -------------------------------------------------------------------------------------------
+class SwitchAdapter(Adapter):
+    """These templates turn thinking on and off, and drop the reasoning of an earlier assistant turn."""
+
+    def render(self, messages, *, thinking, template_kwargs):
+        if any(m["role"] == "assistant" and m.get("reasoning") is not None for m in messages):
+            raise UnsupportedPlacement(f"the template of {self.repo} drops the reasoning of an earlier turn")
+        plain = [{"role": m["role"], "content": m["content"]} for m in messages]
+        return self._apply(plain, **{"enable_thinking": thinking, **template_kwargs})
 
 
-class Qwen35Adapter(Adapter):
+class Qwen35Adapter(SwitchAdapter):
     name = "qwen35"
-    history_policy = "drops_reasoning"  # Qwen3.5 templates drop reasoning from every non-final assistant turn
-
-    def __init__(self, repo: str, revision: str, preserve_thinking: bool | None = None, **kwargs: Any):
-        super().__init__(repo, revision)
-        # Qwen3.8 keeps `reasoning_content` when preserve_thinking is unset/True; Qwen3.5 has no such kwarg.
-        self.preserve_thinking = preserve_thinking
-        if preserve_thinking:
-            self.history_policy = "reasoning_content"
-
-    def render(self, messages, *, thinking, template_kwargs):
-        msgs = []
-        for m in messages:
-            if m["role"] == "assistant" and m.get("reasoning") is not None:
-                if self.history_policy != "reasoning_content":
-                    raise UnsupportedPlacement(f"{self.repo} template drops prior-turn reasoning")
-                msgs.append(
-                    {"role": "assistant", "content": m["content"], "reasoning_content": m["reasoning"]}
-                )
-            else:
-                msgs.append({"role": m["role"], "content": m["content"]})
-        kw = {"enable_thinking": thinking, **template_kwargs}
-        if self.preserve_thinking is not None:
-            kw.setdefault("preserve_thinking", self.preserve_thinking)
-        return self._apply(msgs, **kw)
 
 
-# ---- Gemma 4 -------------------------------------------------------------------------------------------------------
-
-
-class Gemma4Adapter(Adapter):
+class Gemma4Adapter(SwitchAdapter):
     name = "gemma4"
-    history_policy = "drops_reasoning"
-
-    def render(self, messages, *, thinking, template_kwargs):
-        msgs = []
-        for m in messages:
-            if m["role"] == "assistant" and m.get("reasoning") is not None:
-                raise UnsupportedPlacement("Gemma 4 template drops prior-turn thoughts")
-            msgs.append({"role": m["role"], "content": m["content"]})
-        return self._apply(msgs, **{"enable_thinking": thinking, **template_kwargs})
 
 
 # ---- gpt-oss -------------------------------------------------------------------------------------------------------
@@ -213,9 +150,8 @@ EFFORT = {"low": ReasoningEffort.LOW, "medium": ReasoningEffort.MEDIUM, "high": 
 
 class GptOssAdapter(Adapter):
     name = "gptoss"
-    history_policy = "harmony_analysis"
 
-    def __init__(self, repo: str, revision: str, **kwargs: Any):
+    def __init__(self, repo: str, revision: str):
         super().__init__(repo, revision)
         self.enc = load_harmony_encoding(HarmonyEncodingName.HARMONY_GPT_OSS)
 
@@ -252,14 +188,10 @@ class GptOssAdapter(Adapter):
 
 
 # ---- Olmo 3 --------------------------------------------------------------------------------------------------------
-SYSTEM_SUFFIX = " You do not currently have access to any functions. <functions></functions>"
-
-
 class Olmo3Adapter(Adapter):
     name = "olmo3"
-    history_policy = "inline_think"
 
-    def __init__(self, repo: str, revision: str, think_model: bool = True, **kwargs: Any):
+    def __init__(self, repo: str, revision: str, think_model: bool):
         super().__init__(repo, revision)
         self.think_model = think_model
 

@@ -2,10 +2,22 @@
 
     python scripts/paper.py [--out results]
 
-writes results/numbers.csv (one row per number: estimate, 95% and 90% intervals, p-value, attempts),
-results/figures/*.pdf and results/tables/*.tex. Rates and differences are in percent or percentage points, from
-retry_prompt.rates and retry_prompt.policy. Sources are the stored run names of the retries table (column
-`source`); conditions are their stored names (README glossary).
+writes numbers.csv (one row per number: estimate, 95% and 90% intervals, p-value, attempts) and
+
+    Figure 2   figures/fig_central.pdf          Table 4    tables/false_note.tex
+    Figure 3   figures/fig_restatement.pdf      Table 5    tables/policy.tex
+    Figure 4   figures/fig_note.pdf             Table 12   tables/registered_by_setting.tex
+    Figure 5   figures/fig_what_pulls.pdf       Table 15   tables/adoption.tex
+    Figure 8   figures/fig_frontier.pdf         Table 16   tables/false_note_by_setting.tex
+                                                Table 18   tables/retry_rules.tex
+
+The other tables with results are rows of numbers.csv, named by part: benchmarks.* (Tables 1 and 10), margins.* (2),
+controls.* (3), experiments.* (6 and 7), study_set.* (11), weightings.* (13), checks.* (14), counting.* (17),
+verifier.* (19), strata.* (20). s41.* and s42.* are numbers in the text of Sections 4.1 and 4.2.
+tests/test_paper.py checks the numbers against the paper's (tests/paper_numbers.csv).
+
+Rates and differences are in percent or percentage points, from retry_prompt.rates and retry_prompt.policy. The
+stored names of runs (`source`) and conditions are explained in data/release/README.md.
 """
 
 from __future__ import annotations
@@ -279,19 +291,20 @@ def split(table: pd.DataFrame) -> list[dict]:
             for weigh, values in parts.items() for part, v in zip(("repeats", "accuracy"), values, strict=True)]  # fmt: skip
 
 
-CLAIMS = {  # Table "margins": each claim of no difference, the difference it rests on, and the margin used
-    "final_vs_answer": ("s41.final_minus_answer_note", 5),
-    "full_vs_final_breaks": ("by_setting.pooled:thinking.P3", 2),
-    "other_vs_own": ("s42.other_minus_own", 5),
-    "note_only_breaks": ("false_note.thinking.all.note_only.break", 2),
+CLAIMS = {  # Table "margins": each claim of no difference and the difference it rests on
+    "final_vs_answer": "s41.final_minus_answer_note",
+    "full_vs_final_breaks": "by_setting.pooled:thinking.P3",
+    "other_vs_own": "s42.other_minus_own",
+    "note_only_breaks": "false_note.thinking.all.note_only.break",
 }
 
 
 def margins(table: pd.DataFrame) -> list[dict]:
     """Section 3, Table "margins": the smallest margin within which each claim's 90% interval lies, rounded up to a
-    tenth of a point, and both margins as a share of the fresh retry's rates."""
+    tenth of a point, and the paper's margins (±5 points for fixes, ±2 for breaks) as a share of the fresh retry's
+    rates."""
     rows = []
-    for claim, (name, _) in CLAIMS.items():
+    for claim, name in CLAIMS.items():
         widest = table.loc[name, ["lo90", "hi90"]].abs().max()
         rows.append({"name": f"margins.{claim}.smallest", "estimate": np.ceil(10 * widest) / 10})
     fresh_break = 100 - table.estimate["restatement.kept.thinking.fresh"]
@@ -907,16 +920,19 @@ def on_rejected(
 ) -> list[dict]:
     """Each retry prompt's accuracy on a verifier's rejected set: (1 - q) x its fixes on the rejected wrong attempts
     + q x the correct attempts it keeps, with `weights` (attempt id -> how many rejected first attempts it stands
-    for), and the final response + note against the others (Appendix F, Table "verifiers")."""
+    for), the final response + note against the others (Appendix F, Table "verifiers"), and the shares q at which
+    the full attempt + note would catch up with the final response + note and with a fresh retry on these rates
+    (Appendix F, Rates on the rejected set)."""
     retries = retries[retries.attempt_id.isin(weights.index)]  # the attempts the verifier read
     core = part(retries, "carry_core")
     false_note = part(retries, "carry_falsefb")
     correct = {"fresh": core[core.attempt_id.isin(false_note.attempt_id)]}
-    rows, acc = [{"name": f"{name}.q", **interval(*q)}], {}
+    rows, acc, cells = [{"name": f"{name}.q", **interval(*q)}], {}, {}
     for prompt in ("fresh", "note_only", "final_note", "full_note"):
         c = POLICIES[prompt]
         fix, fixes = draws(core, "fix", c, universe, weights=weights)
         brk, brks = draws(correct.get(prompt, false_note), "break", c, universe, weights=weights)
+        cells[prompt] = (fix, fixes), (brk, brks)
         acc[prompt] = accuracy(fix, brk, q[0]), accuracy(fixes, brks, q[1])
         rows += [percent(f"{name}.{prompt}", interval(*acc[prompt])),
                  {"name": f"{name}.{prompt}.fixed", "estimate": 100 * fix},
@@ -924,6 +940,12 @@ def on_rejected(
     for other in ("fresh", "full_note", "note_only"):
         point, boots = acc["final_note"][0] - acc[other][0], acc["final_note"][1] - acc[other][1]
         rows.append(percent(f"{name}.final_note.{other}", interval(point, boots)))
+    # where the full attempt + note catches up, as break_even.thinking.* of Appendix E
+    for x, y in (("final_note", "full_note"), ("full_note", "fresh")):
+        (fx, fxs), (bx, bxs) = cells[x]
+        (fy, fys), (by, bys) = cells[y]
+        rows.append({"name": f"{name}.break_even.{x}.{y}",
+                     **interval(break_even(fx, bx, fy, by), break_even(fxs, bxs, fys, bys))})  # fmt: skip
     return rows
 
 
@@ -1480,19 +1502,21 @@ def fig_note(n: pd.DataFrame, plt):
 
 def fig_central(n: pd.DataFrame, plt):
     """Figure "central": the central comparison with the attempt pasted (pooled, by model, the larger models, by
-    task family) and kept in the chat history; the band is the pooled pasted 95% interval."""
+    task family) and kept in the chat history (pooled, by model, the larger models); the band is the pooled pasted
+    95% interval."""
     by_model = [("Qwen3.5-9B", "qwen9"), ("Gemma-4-26B-A4B", "gemma"), ("gpt-oss-20b", "gptoss20"),
                 ("Olmo-3-7B-Think", "olmo")]  # fmt: skip
     parts = [
         ("Attempt pasted into the prompt", [
-            [("All four models pooled", "pooled")],
-            [(label, short) for label, short in by_model],
-            [("Qwen3.5-27B (larger)", "qwen27_six"), ("gpt-oss-120b (larger)", "gptoss120")],
-            [("Math", "math"), ("Multiple choice", "MC"), ("Puzzles", "puzzle")],
+            [("All four models pooled", "central.pooled")],
+            [(label, f"central.{short}") for label, short in by_model],
+            [("Qwen3.5-27B (larger)", "central.qwen27_six"), ("gpt-oss-120b (larger)", "central.gptoss120")],
+            [("Math", "central.math"), ("Multiple choice", "central.MC"), ("Puzzles", "central.puzzle")],
         ]),
         ("Attempt kept in the chat history", [
-            [("Three models pooled", "chat_pooled")],
-            [(label, f"chat_{short}") for label, short in by_model if short != "gemma"],
+            [("Three models pooled", "central.chat_pooled")],
+            [(label, f"central.chat_{short}") for label, short in by_model if short != "gemma"],
+            [("Qwen3.5-27B (larger)", "chat_larger.qwen27"), ("gpt-oss-120b (larger)", "chat_larger.gptoss120")],
         ]),
     ]  # fmt: skip
     labels, values, ys, heads, y = [], [], [], [], 0.0
@@ -1503,7 +1527,7 @@ def fig_central(n: pd.DataFrame, plt):
             y += 0.35 if gi else 0.0  # a gap between groups instead of a heading
             for label, key in items:
                 labels.append(label)
-                values.append(ci(n, f"central.{key}"))
+                values.append(ci(n, key))
                 ys.append(y)
                 y += 1.0
         y += 0.45
