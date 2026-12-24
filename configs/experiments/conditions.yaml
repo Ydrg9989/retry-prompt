@@ -1,5 +1,4 @@
-# The conditions of Section 3 (paper Figure 2) on every sampled attempt of every setting, two retries each:
-# rows "Conditions of Section 3" and "Scale check" of the paper's Table "experiments".
+# The conditions of Section 3 (paper Figure 1) on every sampled attempt of every setting, two retries each.
 # Condition names are the stored ones; retry_prompt/conditions.py gives the paper's.
 kind: retries
 store: carry_core

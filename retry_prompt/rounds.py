@@ -1,4 +1,4 @@
-"""Later retries, each built from the graded retries before it (paper Appendix F, "Three retries").
+"""Later retries, each built from the graded retries before it (paper Appendix F, "More retries").
 
 A chain is one wrong attempt under one arm. Its first round is a stored retry of the arm's condition. A later round
 is run only while every retry so far was wrong, as behind a verifier that accepts a correct answer. It shows the

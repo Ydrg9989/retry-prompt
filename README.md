@@ -1,13 +1,15 @@
 # Showing the Reasoning Hinders Correction
 
 Code and data for **Showing the Reasoning Hinders Correction: What a Language Model Should See When It Retries**
-by Yiderigun Borjigin, Christian J. Cyron and Roland Aydin. Paper: TODO(release).
+by Yiderigun Borjigin, Christian J. Cyron and Roland Aydin. The link to the paper on arXiv will be added here.
 
 A verifier judges a model's attempt incorrect, and the model tries again. What should the retry prompt show?
 When it shows the attempt's final response and a note that the attempt was judged incorrect, reasoning models fix 27%
 of wrong attempts. When it also shows the attempt's reasoning, they fix 8%.
 
-![Figure 1 of the paper: the retry conditions, each adding one passage to the first-attempt prompt](figures/figure1.png)
+![Figure 1 of the paper: what each retry prompt shows after the problem, and the share of wrong attempts it fixes](figures/figure1.png)
+
+‡ Run after the other results were known.
 
 ## Reproduce the paper
 
@@ -74,7 +76,6 @@ Code: [Apache 2.0](LICENSE). Tables and model outputs: CC BY-NC-SA 4.0, as MathA
 @misc{borjigin2027showing,
   title  = {Showing the Reasoning Hinders Correction: What a Language Model Should See When It Retries},
   author = {Borjigin, Yiderigun and Cyron, Christian J. and Aydin, Roland},
-  year   = {2027},
-  note   = {TODO(release): venue and link}
+  year   = {2027}
 }
 ```

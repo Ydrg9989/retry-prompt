@@ -1,5 +1,5 @@
-# Shuffled reasoning (paper Section 4.2, Table "controls" and Appendix C; Table "experiments": "Shuffled reasoning"): the
-# attempt's own reasoning with its sentences in a random order, then its final response and the note.
+# Shuffled reasoning (paper Section 4.2, Figure 5, Appendix C): the attempt's own reasoning with its sentences in
+# a random order, then its final response and the note.
 kind: retries
 store: stageD/E34
 settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think]

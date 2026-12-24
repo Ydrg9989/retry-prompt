@@ -1,5 +1,5 @@
-# A different wrong answer (paper Appendix C, Table "adoption"; Table "experiments": "Different wrong answer"):
-# the answer-only text with another wrong answer to the same problem in place of the attempt's own.
+# A different wrong answer (paper Appendix C, Table 11): the answer-only text with another wrong answer to the
+# same problem in place of the attempt's own.
 kind: retries
 store: carry_floor
 settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think,

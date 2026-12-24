@@ -1,4 +1,4 @@
-"""A setting: one model with thinking on or off (paper Section 3, Appendix Table "models").
+"""A setting: one model with thinking on or off (paper Section 3, Table 5).
 
 Its name ("qwen35_9b.think") is the directory of its outputs in every store; the hash of its specification is part
 of every seed and request id, so the files under configs/models/ are frozen.

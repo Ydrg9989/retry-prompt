@@ -1,5 +1,5 @@
-# Half of the reasoning (paper Section 4.2; Table "experiments": "Half of the reasoning"): the first or the second
-# half of the attempt's reasoning, then its final response and the note.
+# Half of the reasoning (paper Section 4.2): the first or the second half of the attempt's reasoning, then its
+# final response and the note.
 kind: retries
 store: stageC/E23
 settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think]

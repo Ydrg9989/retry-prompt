@@ -1,5 +1,5 @@
-# Eight first attempts per study problem and setting (paper Section 3), and the attempts sampled from them
-# for retries (Appendix A.5, Table "study set"). Every other experiment retries these sampled attempts.
+# Eight first attempts per study problem and setting (paper Section 3), and the attempts sampled from them for
+# retries (Appendix A.5, Table 8). Every other experiment retries these sampled attempts.
 kind: first attempts
 store: screen
 samples: 8

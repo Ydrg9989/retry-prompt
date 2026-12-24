@@ -1,4 +1,4 @@
-"""The conditions: what a retry sees of the earlier attempt (paper Section 3, Figure 2), and the one function that
+"""The conditions: what a retry sees of the earlier attempt (paper Section 3, Figure 1), and the one function that
 builds a retry prompt.
 
 A condition's stored name and its text are hashed into its condition id, and that into the seed and the request id of
@@ -211,7 +211,7 @@ for _name, _paper, _text, _shows, _sources, _described in (
      _summary.sources, ""),
 ):  # fmt: skip
     CONDITIONS[_name] = Condition(_name, _paper, _text, _shows, _sources, registered=_text + _described)
-# The central comparison in two other wordings of the passage and the note (Appendix A.1, Figure "prompts"); {X} is
+# The central comparison in two other wordings of the passage and the note (Appendix A.1, Figure 6); {X} is
 # the attempt as shown. The wordings end with their own instruction.
 REWORDINGS = {
     "w2": "Below is an earlier solution attempt.\n<earlier_attempt>\n{X}\n</earlier_attempt>\n"

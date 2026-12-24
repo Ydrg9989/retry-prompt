@@ -12,12 +12,12 @@ runs on a CPU in about 10 seconds and writes
 
 The first part of a number's name says where it belongs:
 
-    Section 3      benchmarks (Tables 1 and 10), counts, margins (Table 2)
+    Section 3      benchmarks (Tables 1 and 7), counts, margins (Table 2)
     Section 4.1    central and chat_larger (Figure 2), restatement (Figure 3), note (Figure 4),
-                   by_setting (Table 12), s41
-    Section 4.2    what_pulls (Figure 5), controls (Table 3), s42, e23
-    Section 4.3    false_note (Table 4), chat_breaks
-    Section 4.4    policy (Table 5), break_even (also Appendix E)
+                   by_setting (Table 9), s41
+    Section 4.2    what_pulls and controls (Figure 5), s42, e23
+    Section 4.3    false_note (Table 3), chat_breaks
+    Section 4.4    policy (Table 4), break_even (also Appendix E)
 
 Where the main text quotes an analysis of the appendix, such as the real verifiers, the number comes from
 scripts/appendix.py. tests/test_paper.py checks the numbers of both files against the paper's.
@@ -128,7 +128,7 @@ def mean_tokens(retries: pd.DataFrame, condition: str) -> float:
 
 # ---- Section 3: the problems, the attempts and the margins ---------------------------------------------------------
 def benchmarks(first: pd.DataFrame) -> list[dict]:
-    """Table "benchmarks": the study problems per benchmark (the puzzle generators counted by family) and per task
+    """Tables 1 and 7: the study problems per benchmark (the puzzle generators counted by family) and per task
     family. The planning column comes from the split itself (problems.py), not from the released tables."""
     one = first[first.setting == "qwen35_9b.think"].drop_duplicates("problem_id")
     source = one.benchmark.str.replace(r"^(kk|zebra).*", r"\1", regex=True)
@@ -145,6 +145,7 @@ def counts(retries: pd.DataFrame, first: pd.DataFrame, attempts: pd.DataFrame) -
     no_answer = graded.outcome.eq("none")
     analysed = attempts[attempts.correct == attempts.correct_at_selection]
     thinking = analysed[analysed.setting.isin(THINKING)]
+    reasoning = thinking.reasoning_tokens
     # "about a fifth of a fresh retry's output": the full attempt without the note, thinking
     with_reasoning = part(retries, "carry_core")
     short = mean_tokens(with_reasoning, "trace") / mean_tokens(with_reasoning, "fresh")
@@ -153,7 +154,8 @@ def counts(retries: pd.DataFrame, first: pd.DataFrame, attempts: pd.DataFrame) -
         {"name": "counts.no_answer", "estimate": 100 * no_answer.mean()},
         {"name": "counts.cut_off", "estimate": 100 * graded.truncated.mean()},
         {"name": "counts.no_answer_not_cut_off", "estimate": 100 * (no_answer & ~graded.truncated).mean()},
-        {"name": "counts.median_reasoning_tokens", "estimate": thinking.reasoning_tokens.median()},
+        {"name": "counts.median_reasoning_tokens", "estimate": reasoning.median()},
+        {"name": "counts.median_reasoning_tokens.wrong", "estimate": reasoning[~thinking.correct].median()},
         {"name": "counts.median_final_response_tokens", "estimate": thinking.final_response_tokens.median()},
         {"name": "counts.full_over_fresh_tokens", "estimate": short},
     ]
@@ -177,7 +179,7 @@ def counts(retries: pd.DataFrame, first: pd.DataFrame, attempts: pd.DataFrame) -
     return rows
 
 
-CLAIMS = {  # Table "margins": each claim of no difference and the difference it rests on
+CLAIMS = {  # Table 2: each claim of no difference and the difference it rests on
     "final_vs_answer": "s41.final_minus_answer_note",
     "full_vs_final_breaks": "by_setting.pooled:thinking.P3",
     "other_vs_own": "s42.other_minus_own",
@@ -186,7 +188,7 @@ CLAIMS = {  # Table "margins": each claim of no difference and the difference it
 
 
 def margins(table: pd.DataFrame) -> list[dict]:
-    """Section 3, Table "margins": the smallest margin within which each claim's 90% interval lies, rounded up to a
+    """Section 3, Table 2: the smallest margin within which each claim's 90% interval lies, rounded up to a
     tenth of a point, and the paper's margins (±5 points for fixes, ±2 for breaks) as a share of the fresh retry's
     rates."""
     rows = []
@@ -211,7 +213,7 @@ WITHOUT_NOTE = {
 
 
 def central(retries: pd.DataFrame) -> list[dict]:
-    """Figure "central": the central comparison (P2) pasted, by setting, larger model and task family, and with
+    """Figure 2: the central comparison (P2) pasted, by setting, larger model and task family, and with
     the attempt kept in the chat history (Section 4.1)."""
     rows = [number("central.pooled", part(retries, "carry_core"), *MAIN["P2"])]
     rows += [number(f"central.{SHORT[s]}", part(retries, "carry_core", [s]), *MAIN["P2"]) for s in THINKING]
@@ -226,7 +228,7 @@ def central(retries: pd.DataFrame) -> list[dict]:
 
 
 def restatement(retries: pd.DataFrame) -> list[dict]:
-    """Figure "restatement": without the note, the share of correct attempts kept and of wrong attempts whose
+    """Figure 3: without the note, the share of correct attempts kept and of wrong attempts whose
     wrong answer is given again, by what the retry sees."""
     rows = []
     for pool, settings in (("thinking", THINKING), ("nonthinking", NONTHINKING)):
@@ -238,7 +240,7 @@ def restatement(retries: pd.DataFrame) -> list[dict]:
 
 
 def note(retries: pd.DataFrame) -> list[dict]:
-    """Figure "note": fix rates without and with the note for each content, and the note's effect (thinking)."""
+    """Figure 4: fix rates without and with the note for each content, and the note's effect (thinking)."""
     core = part(retries, "carry_core")
     rows = [number("note.fresh", core, "fix", "fresh")]
     for content in ("answer", "final", "trace"):
@@ -254,7 +256,7 @@ def note(retries: pd.DataFrame) -> list[dict]:
 
 
 def by_setting(retries: pd.DataFrame) -> list[dict]:
-    """Table "by setting": the five main comparisons pooled and by setting, task family and larger model. The
+    """Table 9: the five main comparisons pooled and by setting, task family and larger model. The
     tests use the pooled rows, Holm-corrected within each pool."""
     pools = {"thinking": THINKING, "nonthinking": NONTHINKING}
     scopes = [(f"pooled:{pool}", settings, None) for pool, settings in pools.items()]
@@ -324,7 +326,7 @@ def chat_larger(retries: pd.DataFrame) -> list[dict]:
 
 
 # ---- Section 4.2: reasoning for another problem also hinders correction -----------------------------------------
-CONTROLS = {  # Section 4.2, Table "controls": passages in the reasoning's place, run after the other results
+CONTROLS = {  # Section 4.2: further passages in the reasoning's place, run after the other results
     "encyclopedia": ("stageD/E35", "domain_trace_verdict"),
     "shuffled": ("stageD/E34", "shuffled_trace_verdict"),
     "masked": ("stageD/E40", "masked_trace_verdict"),
@@ -334,7 +336,8 @@ CONTROLS = {  # Section 4.2, Table "controls": passages in the reasoning's place
 
 
 def what_pulls(retries: pd.DataFrame) -> list[dict]:
-    """Figure "what pulls": fix rates with the note when another passage takes the reasoning's place."""
+    """Figure 5: fix rates and output tokens (thousands) with the note when another passage takes the
+    reasoning's place; the further passages are in `controls`."""
     passages = {
         "none": ("carry_core", "final_verdict"),
         "unrelated": ("stageD/E32", "unrelated_trace_verdict"),
@@ -344,11 +347,16 @@ def what_pulls(retries: pd.DataFrame) -> list[dict]:
         "own_full": ("carry_core", "trace_verdict"),
         "fresh": ("carry_core", "fresh"),
     }
-    return [number(f"what_pulls.{k}", part(retries, source), "fix", c) for k, (source, c) in passages.items()]
+    rows = []
+    for name, (source, condition) in passages.items():
+        run = part(retries, source)
+        rows += [number(f"what_pulls.{name}", run, "fix", condition),
+                 {"name": f"what_pulls.{name}.tokens", "estimate": mean_tokens(run, condition) / 1000}]  # fmt: skip
+    return rows
 
 
 def section_4_2(retries: pd.DataFrame) -> list[dict]:
-    """The numbers of Section 4.2 that Figure "what pulls" and Table "controls" do not hold."""
+    """The numbers of Section 4.2 that Figure 5 does not hold."""
     e22 = part(retries, ["carry_core", "stageC/E22"])
     e23 = part(retries, ["carry_core", "stageC/E23"])
     e32 = part(retries, ["carry_core", "stageD/E32"])
@@ -356,6 +364,7 @@ def section_4_2(retries: pd.DataFrame) -> list[dict]:
     rows = [number("s42.other_minus_own", e22, *other, "trace_verdict")]
     for w in ("every attempt once", "every setting once"):
         rows.append(number(f"s42.other_minus_own.{w}", e22, *other, "trace_verdict", w))
+    rows.append(number("s42.other_minus_final", e22, *other, "final_verdict"))
     budgets = equal_budgets(e32, "final_verdict", full="unrelated_trace_verdict")
     rows += [
         number("s42.first_half_minus_final", e23, "fix", "trace_first_half_note", "final_verdict"),
@@ -384,16 +393,19 @@ def half_checks(retries: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
 
 
 def controls(retries: pd.DataFrame) -> list[dict]:
-    """Section 4.2 and Table "controls": each new passage's fix rate, the attempt's own reasoning on the same
-    attempts, and their difference; the encyclopedia text against the unrelated text of the same length."""
+    """Section 4.2 and Figure 5: each further passage's fix rate and output tokens (thousands), the fix
+    rate of the attempt's own reasoning on the same attempts, and the passage against it and against the final
+    response + note; the encyclopedia text against the unrelated text of the same length."""
     core = part(retries, "carry_core")
     rows = []
     for name, (source, condition) in CONTROLS.items():
         run = part(retries, source)
         both = pd.concat([core[core.attempt_id.isin(run.attempt_id)], run])
         rows += [number(f"controls.{name}", run, "fix", condition),
+                 {"name": f"controls.{name}.tokens", "estimate": mean_tokens(run, condition) / 1000},
                  number(f"controls.{name}.own", both, "fix", "trace_verdict"),
-                 number(f"controls.{name}.minus_own", both, "fix", condition, "trace_verdict")]  # fmt: skip
+                 number(f"controls.{name}.minus_own", both, "fix", condition, "trace_verdict"),
+                 number(f"controls.{name}.minus_final", both, "fix", condition, "final_verdict")]  # fmt: skip
     texts = part(retries, ["stageD/E35", "stageD/E32"])
     rows.append(number("controls.encyclopedia.minus_unrelated", texts, "fix", "domain_trace_verdict",
                        "unrelated_trace_verdict"))  # fmt: skip
@@ -415,7 +427,7 @@ def false_note_sample(retries: pd.DataFrame, settings: list[str]) -> pd.DataFram
 
 
 def false_note(retries: pd.DataFrame) -> list[dict]:
-    """Table "false note" and Section 4.3: under a false note, the breaks of a fresh retry of the same correct
+    """Table 3 and Section 4.3: under a false note, the breaks of a fresh retry of the same correct
     attempts and each condition's extra breaks over it, pooled and by task family, with their two parts (no
     answer, another answer)."""
     rows = []
@@ -429,13 +441,12 @@ def false_note(retries: pd.DataFrame) -> list[dict]:
             for name in names:
                 for rate in ("break", "no answer", "another answer"):
                     rows.append(number(f"{scope}.{name}.{rate}", data, rate, FALSE_NOTE[name], "fresh"))
-    thinking = false_note_sample(retries, THINKING)
-    once = number("false_note.thinking.all.full_note.every attempt once", thinking, "break", "trace_verdict", "fresh",
-                  weighting="every attempt once")  # fmt: skip
+    thinking, full = false_note_sample(retries, THINKING), "false_note.thinking.all.full_note"
+    rows += [number(f"{full}.every attempt once", thinking, "break", "trace_verdict", "fresh", "every attempt once"),
+             number(f"{full}.minus_final", thinking, "break", "trace_verdict", "final_verdict")]  # fmt: skip
     registered = false_note_sample(retries, WITHOUT_GEMMA)
-    rows += [once] + [number(f"false_note.registered.{name}", registered, "break", FALSE_NOTE[name], "fresh")
-                      for name in ("answer_note", "final_note")]  # fmt: skip
-    return rows
+    return rows + [number(f"false_note.registered.{name}", registered, "break", FALSE_NOTE[name], "fresh")
+                   for name in ("answer_note", "final_note")]  # fmt: skip
 
 
 def chat_breaks(retries: pd.DataFrame) -> list[dict]:
@@ -455,7 +466,7 @@ def chat_breaks(retries: pd.DataFrame) -> list[dict]:
 
 
 # ---- Section 4.4: what a retry prompt should show ----------------------------------------------------------------
-POLICIES = {  # Table "policy": the retry prompts that Section 4.4 compares
+POLICIES = {  # Table 4: the retry prompts that Section 4.4 compares
     "fresh": "fresh",
     "note_only": "verdict",
     "answer_note": "answer_verdict",
@@ -501,7 +512,7 @@ def policy_rates(retries: pd.DataFrame, settings: list[str], names: list[str]) -
 
 
 def policy(retries: pd.DataFrame) -> list[dict]:
-    """Table "policy" (Eq. 2 at four shares q), the differences of Section 4.4 and the break-even shares of
+    """Table 4 (Eq. 2 at four shares q), the differences of Section 4.4 and the break-even shares of
     Appendix E, for both pools."""
     rows = []
     for pool, settings in (("thinking", THINKING), ("nonthinking", NONTHINKING)):
@@ -572,7 +583,7 @@ def derived(table: pd.DataFrame) -> list[dict]:
 # ---- Figures 2 to 5, drawn from the numbers ---------------------------------------------------------------------
 # Blue is the correct answer, orange the earlier wrong answer (slots 1-2 of a palette that passes colour-vision
 # checks); marker shape repeats the pool, so the figures read in greyscale. All text is black and 9 pt (the main
-# text is 11 pt, captions 10 pt); Figure "restatement" has room for caption-size text.
+# text is 11 pt, captions 10 pt); Figure 3 has room for caption-size text.
 CORRECT, EARLIER_WRONG = "#2a78d6", "#eb6834"
 INK, INK2, MUTED, GRID = "#000000", "#52514e", "#9a9994", "#e4e3df"
 FS, FS2 = 9.0, 10.0
@@ -605,9 +616,9 @@ def dot(ax, y, est, lo, hi, color, size=4.2):
 
 
 def fig_central(n: pd.DataFrame):
-    """Figure "central": the central comparison with the attempt pasted (pooled, by model, the larger models, by
-    task family) and kept in the chat history (pooled, by model, the larger models); the band is the pooled pasted
-    95% interval."""
+    """Figure 2: the central comparison with the attempt pasted (pooled, by model, the larger models, by
+    task family) and kept in the chat history (pooled, by model, the larger models), each change printed at the right;
+    the band is the pooled pasted 95% interval."""
     by_model = [("Qwen3.5-9B", "qwen9"), ("Gemma-4-26B-A4B", "gemma"), ("gpt-oss-20b", "gptoss20"),
                 ("Olmo-3-7B-Think", "olmo")]  # fmt: skip
     parts = [
@@ -637,7 +648,7 @@ def fig_central(n: pd.DataFrame):
         y += 0.45
     height = 0.150 * y + 0.55
     fig, ax = plt.subplots(figsize=(COL_W, height))
-    fig.subplots_adjust(left=0.47, right=0.975, top=0.995, bottom=0.52 / height)
+    fig.subplots_adjust(left=0.47, right=0.845, top=0.995, bottom=0.52 / height)
     ax.set_xlim(-37, 8)
     ax.set_xticks([-30, -20, -10, 0])
     ax.grid(axis="x", color=GRID, linewidth=0.5)
@@ -655,13 +666,17 @@ def fig_central(n: pd.DataFrame):
     for yy, head in heads:
         ax.text(0.005, yy, head, transform=tr, ha="left", va="center", fontsize=FS, fontweight="bold",
                 color=INK)  # fmt: skip
+    for yy, label, (change, _, _) in zip(ys, labels, values, strict=True):
+        weight = "bold" if label.endswith("pooled") else "normal"
+        ax.text(0.985, yy, minus(f"{change:.1f}"), transform=tr, ha="right", va="center", fontsize=FS, fontweight=weight,
+                color=INK)  # fmt: skip
     ax.plot([0.0, 1.0], [sep, sep], transform=tr, color=GRID, linewidth=0.8, clip_on=False)
     ax.set_ylim(y - 0.6, -0.6)
     return fig
 
 
 def fig_restatement(n: pd.DataFrame):
-    """Figure "restatement": correct attempts kept and wrong attempts repeated as the retry sees more of the attempt
+    """Figure 3: correct attempts kept and wrong attempts repeated as the retry sees more of the attempt
     (no note). Lines with 95% bands for thinking; dashed segments and open markers for non-thinking, which has no
     separate final response (no line across that position)."""
     conditions = [("fresh", "Fresh\nretry"), ("answer", "Answer\nonly"), ("final", "Final\nresponse"),
@@ -730,79 +745,86 @@ def dumbbell(ax, x, before, after, change):
 
 
 def fig_note(n: pd.DataFrame):
-    """Figure "note": fix rates without and with the note (thinking); the printed change is the paired note effect,
-    the bracket the central comparison."""
+    """Figure 4: fix rates without and with the note (thinking), printed beside the dots; the change in bold is
+    the paired note effect."""
     contents = [("answer", "Answer\nonly"), ("final", "Final\nresponse"), ("summary", "Summary"),
                 ("trace", "Full\nattempt")]  # fmt: skip
     fix = n.estimate
-    fig, ax = plt.subplots(figsize=(COL_W, 2.2))
-    fig.subplots_adjust(left=0.10, right=0.985, top=0.79, bottom=0.2)
+    fig, ax = plt.subplots(figsize=(COL_W, 1.95))
+    fig.subplots_adjust(left=0.10, right=0.985, top=0.77, bottom=0.22)
     ax.spines["left"].set_visible(True)
     ax.grid(axis="y", color=GRID, linewidth=0.5)
     ax.set_axisbelow(True)
     ax.axhline(fix["note.fresh"], color=INK2, linewidth=0.7, linestyle=(0, (1.2, 1.4)), zorder=0.5)
-    ax.text(0.5, fix["note.fresh"] + 0.8, "fresh retry", fontsize=FS, color=INK, va="bottom", ha="center")
+    # below its line, clear of the summary's rate with the note
+    ax.text(3.43, fix["note.fresh"] - 0.4, f"fresh retry {fix['note.fresh']:.1f}", fontsize=FS, color=INK, va="top",
+            ha="right")  # fmt: skip
     for i, (c, _) in enumerate(contents):
-        dumbbell(ax, i, fix[f"note.{c}"], fix[f"note.{c}_verdict"], fix[f"note.effect.{c}"])
+        rates = fix[f"note.{c}"], fix[f"note.{c}_verdict"]
+        dumbbell(ax, i, *rates, fix[f"note.effect.{c}"])
+        for rate in rates:
+            ax.text(i + 0.13, rate, f"{rate:.1f}", fontsize=FS, color=INK, va="center", ha="left")
     ax.set_xticks(range(len(contents)), [label for _, label in contents], fontsize=FS, linespacing=0.95)
     ax.tick_params(axis="x", length=0, pad=2)
-    ax.set_xlim(-0.45, 3.6)
+    ax.set_xlim(-0.45, 3.45)
     ax.set_ylim(0, 33)
     ax.set_yticks([0, 10, 20, 30])
     ax.set_title("Fix rate on wrong attempts (%)", fontsize=FS, loc="left", pad=4, color=INK)
-    # the central comparison: a bracket between the final response + note and the full attempt + note
-    p2, lo, hi = ci(n, "central.pooled")
-    top, bottom, xb = fix["note.final_verdict"], fix["note.trace_verdict"], 3.45
-    for xs, y in (([1.12, 1.66], top), ([2.34, xb], top), ([3.12, xb], bottom)):  # a gap at the label
-        ax.plot(xs, [y, y], color=INK2, linewidth=0.5, linestyle=(0, (1, 1.3)), zorder=0.8)
-    ax.plot([xb - 0.05, xb, xb, xb - 0.05], [top, top, bottom, bottom], color=INK2, linewidth=0.7, zorder=2,
-            solid_capstyle="butt")  # fmt: skip
-    ax.text(xb - 0.07, 24.6, minus(f"{p2:.1f}"), fontsize=FS, fontweight="bold", color=INK, ha="right",
-            va="center")  # fmt: skip
-    ax.text(xb - 0.07, 21.4, minus(f"[{lo:.1f}, {hi:.1f}]"), fontsize=FS, color=INK, ha="right", va="center")
     handles = [plt.Line2D([], [], marker="o", linewidth=0, markersize=4.6, markerfacecolor="white",
                           markeredgecolor=INK2, markeredgewidth=1.0, label="without the note"),
                plt.Line2D([], [], marker="o", linewidth=0, markersize=4.6, color=INK2, label="with the note")]  # fmt: skip
-    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.55, 0.875), ncol=2, fontsize=FS,
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.55, 0.865), ncol=2, fontsize=FS,
                handletextpad=0.2, columnspacing=1.2)  # fmt: skip
     return fig
 
 
 def fig_what_pulls(n: pd.DataFrame):
-    """Figure "what pulls": fix rate with the note by the text shown before the final response (thinking)."""
+    """Figure 5: by the passage before the final response and the note, the fix rate, the output tokens of
+    a retry, and what the passage rules out as the main cause (thinking); dotted lines: a fresh retry; the double
+    dagger marks the passages run after the other results."""
     groups = [
-        ("No reasoning text", [("none", "none"), ("unrelated text", "unrelated")]),
-        ("With reasoning text", [("own, first half", "first_half"), ("own, second half", "second_half"),
-                                 ("another problem's", "other_problem"), ("own, in full", "own_full")]),
+        [("none", "what_pulls.none", "")],
+        [("unrelated text‡", "what_pulls.unrelated", "length alone"),
+         ("encyclopedia text‡", "controls.encyclopedia", "domain vocabulary")],
+        [("own reasoning, in full", "what_pulls.own_full", ""),
+         ("own, sentences shuffled‡", "controls.shuffled", "order of the steps"),
+         ("own, wrong answer masked‡", "controls.masked", "wrong-answer mentions"),
+         ("another problem’s", "what_pulls.other_problem", "this problem’s content"),
+         ("another task family’s‡", "controls.other_family", "subject matter")],
+        [("own, first half only", "what_pulls.first_half", ""),
+         ("own, second half only", "what_pulls.second_half", "")],
     ]  # fmt: skip
-    heads, bars, y = [], [], 0.0  # one row per header and per bar, counted from the top
-    for head, members in groups:
-        heads.append((y, head))
-        y += 1
-        for label, key in members:
-            bars.append((y, label, ci(n, f"what_pulls.{key}")))
+    fig, (left, right) = plt.subplots(1, 2, figsize=(6.41, 1.98), sharey=True, width_ratios=[1.15, 1])
+    fig.subplots_adjust(left=0.247, right=0.782, top=0.915, bottom=0.12, wspace=0.08)
+    value = {"ha": "left", "va": "center", "zorder": 4,  # a plate keeps the dotted line off the number
+             "bbox": {"facecolor": "white", "edgecolor": "none", "pad": 0.4}}  # fmt: skip
+    rows, y = [], 0.0  # one row per passage, counted from the top
+    for members in groups:
+        for label, key, rules_out in members:
+            (est, lo, hi), tokens = ci(n, key), n.estimate[f"{key}.tokens"]
+            left.barh(y, est, height=0.66, color=CORRECT, zorder=2)
+            left.plot([lo, hi], [y, y], color=INK, linewidth=0.7, zorder=3)
+            left.text(hi + 0.6, y, f"{est:.1f}", **value)
+            right.barh(y, tokens, height=0.66, color="#b9b8b2", zorder=2)
+            right.text(tokens + 0.4, y, f"{tokens:.1f}", **value)
+            right.text(26, y, rules_out, ha="left", va="center")
+            rows.append((y, label))
             y += 1
-        y += 0.25  # a little air between the groups
-    fig, ax = plt.subplots(figsize=(COL_W, 1.93))
-    fig.subplots_adjust(left=0.32, right=0.985, top=0.99, bottom=0.17)
-    ax.spines["left"].set_visible(True)
-    ax.grid(axis="x", color=GRID, linewidth=0.5)
-    ax.set_axisbelow(True)
-    for yy, _, (est, lo, hi) in bars:
-        ax.barh(yy, est, height=0.62, color=CORRECT, zorder=2)
-        ax.plot([lo, hi], [yy, yy], color=INK, linewidth=0.7, zorder=3)
-        ax.text(0.6, yy, f"{est:.1f}", ha="left", va="center", fontsize=FS, color="white", fontweight="bold",
-                zorder=4)  # fmt: skip
-    for yy, head in heads:
-        ax.text(0.3, yy, head, ha="left", va="center", fontsize=FS, fontweight="bold", color=INK)
-    fresh = n.loc["what_pulls.fresh", "estimate"]
-    ax.axvline(fresh, color=INK2, linewidth=0.7, linestyle=(0, (1.2, 1.4)), zorder=2.5)
-    ax.text(fresh + 0.5, heads[0][0], "fresh retry", fontsize=FS, color=INK, ha="left", va="center")
-    ax.set_yticks([yy for yy, _, _ in bars], [label for _, label, _ in bars])
-    ax.set_ylim(y - 0.25 - 0.55, -0.6)  # top row first
-    ax.set_xlim(0, 33)
-    ax.set_xticks([0, 10, 20, 30])
-    ax.set_xlabel("Fix rate with the note (%)", labelpad=2)
+        y += 0.35  # a little air between the groups
+    for ax, head, key, limit in ((left, "Fixed (%)", "what_pulls.fresh", 35.5),
+                                 (right, "Output tokens (K)", "what_pulls.fresh.tokens", 25)):  # fmt: skip
+        ax.spines["left"].set_visible(True)
+        ax.grid(axis="x", color=GRID, linewidth=0.5)
+        ax.set_axisbelow(True)
+        ax.axvline(n.estimate[key], color=INK2, linewidth=0.7, linestyle=(0, (1.2, 1.4)), zorder=2.5)
+        ax.text(0, -0.85, head, ha="left", va="bottom", fontweight="bold")
+        ax.set_xlim(0, limit)
+        ax.set_xticks(range(0, int(limit), 10))
+    left.text(-0.9, -0.85, "Passage", ha="right", va="bottom", fontweight="bold")
+    left.text(n.estimate["what_pulls.fresh"] + 0.4, -0.85, "fresh retry", ha="left", va="bottom")
+    right.text(26, -0.85, "Rules out as main cause", ha="left", va="bottom", fontweight="bold")
+    left.set_yticks([yy for yy, _ in rows], [label for _, label in rows])
+    left.set_ylim(rows[-1][0] + 0.55, -0.6)  # top row first
     return fig
 
 

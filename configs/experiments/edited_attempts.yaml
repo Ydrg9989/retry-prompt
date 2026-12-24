@@ -1,6 +1,5 @@
-# Edited attempts (paper Appendix C, "Edits"; Table "experiments": "Edited attempts"): the first 300 wrong
-# attempts as full attempts without the note, each unedited and in up to six edited copies
-# (the edits are in retry_prompt/edits.py).
+# Edited attempts (paper Appendix C, "Edits"): the first 300 wrong attempts as full attempts without the note,
+# each unedited and in up to six edited copies (the edits are in retry_prompt/edits.py).
 kind: retries
 store: carry_edits
 settings: [qwen35_9b.think, gptoss_20b.high, olmo3_7b_think.think, qwen35_9b.nothink, olmo3_7b_instruct.nothink]

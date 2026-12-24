@@ -1,6 +1,6 @@
-# Another family's reasoning (paper Section 4.2, Table "controls" and Appendix C; Table "experiments": "Another
-# family's reasoning"): reasoning that the setting wrote for a problem of another task family, cut to the length
-# of the attempt's own, in its place before the attempt's own final response and the note.
+# Another family's reasoning (paper Section 4.2, Figure 5, Appendix C): reasoning that the setting wrote for a
+# problem of another task family, cut to the length of the attempt's own, in its place before the attempt's own
+# final response and the note.
 kind: retries
 store: stageD/E39
 settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think]
