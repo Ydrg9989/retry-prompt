@@ -1,4 +1,4 @@
-"""Edits of an attempt and their checks (paper Appendix C, "Edits" and "Masked reasoning").
+"""Edits of an attempt and their checks (paper Appendix C, "Edits" and "Four further controls").
 
 An edit changes one thing in the reasoning or the final response of a wrong attempt and leaves the rest as it was:
 the conclusion replaced or removed, a sentence of confidence added or the hedges stripped, the mentions of the

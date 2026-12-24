@@ -1,5 +1,5 @@
-# Unrelated text + answer, with and without the note (paper Section 4.2 and Appendix C; Table "experiments":
-# "Unrelated text + answer (+ note)"): text from a novel as long as the attempt, then the attempt's answer.
+# Unrelated text + answer, with and without the note (paper Section 4.2 and Appendix C): text from a novel as long
+# as the attempt, then the attempt's answer.
 kind: retries
 store: carry_floor
 settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think,

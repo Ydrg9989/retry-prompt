@@ -409,7 +409,7 @@ def second_half(attempt: Attempt, problem: Item, material: dict, seed: int) -> t
     return made and ({"reasoning": made[1]}, made[2])
 
 
-# ---- other texts in the place of the reasoning (Section 4.2, Table "controls") ------------------------------------
+# ---- other texts in the place of the reasoning (Section 4.2, Figure 5) ------------------------------------------
 def shuffled_reasoning(
     attempt: Attempt, problem: Item, material: dict, seed: int
 ) -> tuple[dict, dict] | None:

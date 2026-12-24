@@ -149,7 +149,7 @@ def equal_budgets(retries: pd.DataFrame, condition: str, full: str) -> pd.DataFr
 
 def with_replacements(retries: pd.DataFrame, source: str) -> pd.DataFrame:
     """The retries without those of the stored run `source`, each retry that one of them continues or runs again
-    scored as that one (the forced close, Section 4.1; a larger context, Appendix B)."""
+    scored as that one (Appendix B: the forced close and the larger context window)."""
     key = ["source", "request_id", "sample_idx"]
     new = retries[retries.source == source]
     rest = retries[retries.source != source]

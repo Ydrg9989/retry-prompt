@@ -1,6 +1,5 @@
-# Summary + note (paper Section 4.4, Table "policy" and Appendix E; Table "experiments": "Summary + note"): the
-# setting's own summary of its attempt with the note, on all wrong attempts and the 200 correct attempts of the
-# false note that have a summary.
+# Summary + note (paper Section 4.4, Table 4, Appendix E): the setting's own summary of its attempt with the note,
+# on all wrong attempts and the 200 correct attempts of the false note that have a summary.
 kind: retries
 store: stageD/E33
 settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think]

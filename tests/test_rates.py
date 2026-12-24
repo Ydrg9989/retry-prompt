@@ -75,7 +75,7 @@ def test_fix_rate_under_each_weighting():
     assert (
         estimate(RETRIES, "fix", "X", weighting="every attempt once")["estimate"] == 0.5
     )  # (1/2 + 1 + 0) / 3
-    # the mean of the settings' estimates (paper, Appendix B): a gives (2 * 1/2 + 1 * 1) / 3 with its attempt
+    # the mean of the settings' estimates (paper, Appendix A.7): a gives (2 * 1/2 + 1 * 1) / 3 with its attempt
     # weights, b gives 0
     assert estimate(RETRIES, "fix", "X", weighting="every setting once")["estimate"] == pytest.approx(1 / 3)
 

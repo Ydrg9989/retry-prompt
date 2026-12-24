@@ -1,6 +1,5 @@
-# Unrelated text + final response + note (paper Section 4.2 and Appendix C; Table "experiments": "Unrelated
-# text + final response + note"): text from a novel as long as the reasoning, in its place before the attempt's
-# own final response and the note.
+# Unrelated text + final response + note (paper Section 4.2 and Appendix C): text from a novel as long as the
+# reasoning, in its place before the attempt's own final response and the note.
 kind: retries
 store: stageD/E32
 settings: [qwen35_9b.think, gemma4_26b.think, gptoss_20b.high, olmo3_7b_think.think]

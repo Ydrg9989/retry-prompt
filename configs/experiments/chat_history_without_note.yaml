@@ -1,6 +1,6 @@
-# Chat history without the note (paper Appendix B; Table "experiments": "Chat history without the note"): the
-# final response as an earlier assistant turn, on the first 300 sampled attempts. The stored condition name is
-# that of the full attempt; the chat templates drop the reasoning of an earlier turn.
+# Chat history without the note (paper Appendix B): the final response as an earlier assistant turn, on the first
+# 300 sampled attempts. The stored condition name is that of the full attempt; the chat templates drop the
+# reasoning of an earlier turn.
 kind: retries
 store: carry_place
 settings: [qwen35_9b.think, gptoss_20b.high, olmo3_7b_think.think, qwen35_9b.nothink, olmo3_7b_instruct.nothink]

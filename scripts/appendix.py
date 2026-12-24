@@ -2,17 +2,19 @@
 
     python scripts/appendix.py [--out results]
 
-runs on a CPU in about 10 seconds and writes figures/fig_frontier.pdf (Figure 8) and appendix_numbers.csv, with the
+runs on a CPU in about 15 seconds and writes figures/fig_frontier.pdf (Figure 8) and appendix_numbers.csv, with the
 columns of scripts/paper.py's numbers.csv. The first part of a number's name says where it belongs:
 
-    Appendix A    experiments (Tables 6 and 7), study_set (Table 11), counts, grading_miss, weightings (Table 13)
-    Appendix B    checks (Table 14), split, chat_lengths, placement, window (Table 12 comes from scripts/paper.py)
-    Appendix C    floor and e32 (unrelated text), e22 (another problem's reasoning), edits, adoption (Table 15),
-                  drag, review
-    Appendix D    false_note.<setting> (Table 16), wording, true_false, counting (Table 17), reweighted
-    Appendix E    frontier (Figure 8), retry_rules (Table 18), caps, appE, summary
-    Appendix F    verifier (Table 19), strata (Table 20), rounds, feedback
-"""
+    Appendix A    study_set (Table 8), counts, grading_miss, weightings (also Table 10)
+    Appendix B    checks (Table 10), split, chat_lengths, placement, window (Table 9 comes from scripts/paper.py)
+    Appendix C    floor and e32 (unrelated text), e22 (another problem's reasoning), masking, edits,
+                  adoption (Table 11), drag, review
+    Appendix D    false_note.<setting> (Table 12), wording, true_false, counting (Table 13), reweighted
+    Appendix E    frontier (Figure 8), retry_rules (Table 14), caps, appE, summary
+    Appendix F    verifier (Table 15), strata (Table 16), rounds, feedback
+
+experiments counts the attempts behind the comparisons of Appendices B and C. A name that ends in "every attempt once"
+holds a result under that weighting instead of the attempt weights."""
 
 from __future__ import annotations
 
@@ -48,9 +50,14 @@ from paper import (
     WITH_FINAL,
     WITHOUT_GEMMA,
     attempt_mean,
+    by_setting,
+    central,
+    chat_breaks,
     ci,
+    controls,
     crossover,
     draw,
+    false_note,
     false_note_sample,
     kept,
     mean_tokens,
@@ -58,6 +65,7 @@ from paper import (
     part,
     percent,
     policy,
+    policy_rates,
     released,
     right_after_leaving,
     wrong_attempts,
@@ -79,8 +87,7 @@ from retry_prompt.rates import (
 )
 
 # ---- Appendix A: what was run, sampled and measured -------------------------------------------------------------
-COMPARISONS = {  # Table "experiments": stored run and condition of each comparison counted
-    "rewordings": ("stageC/E21", "final_note_w2"),
+COMPARISONS = {  # stored run and condition of each comparison counted
     "six_retries": ("stageC/E25", "trace_verdict"),
     "unrelated": ("stageD/E32", "unrelated_trace_verdict"),
     "other_problem": ("stageC/E22", "other_item_trace_note"),
@@ -93,8 +100,7 @@ COMPARISONS = {  # Table "experiments": stored run and condition of each compari
 
 
 def experiments(retries: pd.DataFrame) -> list[dict]:
-    """Table "experiments": how many wrong attempts each comparison retried (and correct ones, for the chat history
-    without the note)."""
+    """How many wrong attempts each comparison retried (and correct ones, for the chat history without the note)."""
     wrong = wrong_attempts(retries)
     rows = []
     for name, (source, condition) in COMPARISONS.items():
@@ -123,7 +129,7 @@ def excluded(first: pd.DataFrame) -> pd.Series:
 
 
 def study_set(first: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
-    """Table "study set": per setting, the study problems left out, the accuracy of the first attempts, the
+    """Table 8: per setting, the study problems left out, the accuracy of the first attempts, the
     eligible, selected and retried attempts, and those the revised grader reclassified. The planning column comes
     from the planning stage, which the release leaves out."""
     out = excluded(first)
@@ -184,16 +190,26 @@ def grading_misses(retries: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
     return rows + [number(f"grading_miss.left_out.{label}", left, *MAIN[label]) for label in MAIN]
 
 
+READ_DIFFERENTLY = [  # when every attempt counts once (Appendix A.7; also Sections 4.1, 4.3 and Appendices B, D)
+    "central.chat_gptoss20", "controls.other_family.minus_own", "false_note.thinking.MC.full_note.break",
+    "false_note.registered.final_note", "chat_breaks.registered", "chat_breaks.continued",
+    "by_setting.qwen35_9b.think.P4", "by_setting.qwen35_27b.think.P4", "window.gptoss_20b.high.expected",
+]  # fmt: skip
+
+
 def weightings(retries: pd.DataFrame) -> list[dict]:
-    """Table "weightings": the central comparison and the full attempt without the note under the other two
-    weightings (Appendix A.7)."""
+    """Appendix A.7 and Table 10: the central comparison and the full attempt without the note under the other
+    two weightings, and the results that read differently when every attempt counts once."""
     rows = []
     for pool, labels in (("thinking", ("P1a", "P2")), ("nonthinking", ("P1a",))):
         core = part(retries, "carry_core", POOLS[pool])
         for label in labels:
             for w in ("every attempt once", "every setting once"):
                 rows.append(number(f"weightings.{pool}.{label}.{w}", core, *MAIN[label], weighting=w))
-    return rows
+    once = retries.assign(attempt_weight=1.0)
+    parts = (central, controls, false_note, chat_breaks, by_setting, window_cuts)
+    results = [r for compute in parts for r in compute(once) if r["name"] in READ_DIFFERENTLY]
+    return rows + [{**r, "name": f"{r['name']}.every attempt once"} for r in results]
 
 
 # ---- Appendix B: robustness of the central comparison -----------------------------------------------------------
@@ -204,7 +220,7 @@ LARGER_CONTEXT = ["qwen35_9b.think", "gemma4_26b.think", "gptoss_20b.high"]
 
 
 def checks(retries: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
-    """Table "checks": the central comparison with equal or larger output budgets, other wordings, by whether the
+    """Table 10: the central comparison with equal or larger output budgets, other wordings, by whether the
     reasoning names the correct answer, with no answer counted as missing, and after continued retries (the
     weightings are in `weightings`, the equal-budget estimate in Section 4.1)."""
     core = part(retries, "carry_core")
@@ -236,25 +252,41 @@ def checks(retries: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
 
 
 def scale_checks(retries: pd.DataFrame, first: pd.DataFrame) -> list[dict]:
-    """Table "checks", matched scales: the central comparison of a smaller setting on the scale check's problems and
-    on those where the larger model has a wrong attempt too, and the note's effect with the reasoning shown."""
+    """Table 10 and Appendix B, the two sizes of a model: the central comparison of the smaller setting on the
+    scale check's problems; at both sizes on the problems that both got wrong, pasted and in the chat history (six
+    retries per attempt at Qwen3.5-27B); and the note's effect with the reasoning shown."""
     rows = []
     for small, large in SCALE_PAIRS.items():
         one, name = part(retries, "carry_core", [small]), f"checks.scale.{SHORT[small]}"
+        larger = part(retries, ["carry_core", "stageC/E25"], [large])
+        chat = part(retries, "stageC/E20", [small]), part(retries, "stageD/E20scale/E20", [large])
         ran = first.problem_id[first.setting == large]
-        shared = wrong_attempts(part(retries, "carry_core", [large])).problem_id
-        on_shared = one[one.problem_id.isin(shared)]
+        on_shared = one[one.problem_id.isin(wrong_attempts(larger).problem_id)]
         rows += [number(f"{name}.scale_problems", one[one.problem_id.isin(ran)], *MAIN["P2"]),
-                 number(f"{name}.shared", on_shared, *MAIN["P2"]),
                  number(f"{name}.shared.note_effect", on_shared, "fix", "trace_verdict", "trace")]  # fmt: skip
+        rows += both_sizes(f"{name}.shared", one, larger, MAIN["P2"])
+        rows += both_sizes(f"{name}.chat", *chat, CHAT)
     larger_model = part(retries, "carry_core", ["gptoss_120b.high"])
     return rows + [
         number("checks.scale.gptoss120.note_effect", larger_model, "fix", "trace_verdict", "trace")
     ]
 
 
+def both_sizes(name: str, smaller: pd.DataFrame, larger: pd.DataFrame, comparison: tuple) -> list[dict]:
+    """A comparison at the smaller and at the larger size of a model, and the larger minus the smaller, on the
+    problems that both got wrong and drawn over them."""
+    rate, condition, minus = comparison
+    shared = set(wrong_attempts(smaller).problem_id) & set(wrong_attempts(larger).problem_id)
+    universe = pd.Index(sorted(shared))
+    (x, xs), (y, ys) = (
+        draws(r[r.problem_id.isin(shared)], rate, condition, universe, minus=minus) for r in (smaller, larger)
+    )
+    return [percent(name, interval(x, xs)), percent(f"{name}.larger", interval(y, ys)),
+            percent(f"{name}.larger_minus_smaller", interval(y - x, ys - xs))]  # fmt: skip
+
+
 def names_correct(core: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
-    """Table "checks": the central comparison on the attempts whose reasoning names the correct answer and on the
+    """Table 10: the central comparison on the attempts whose reasoning names the correct answer and on the
     others, where the matching rule can tell, and the difference between the two (drawn over the problems of the
     wrong attempts)."""
     told = wrong_thinking(attempts).dropna(subset=["reasoning_names_correct"])
@@ -273,7 +305,7 @@ def names_correct(core: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
 
 
 def no_answer_missing(retries: pd.DataFrame) -> list[dict]:
-    """Table "checks": the central comparison with retries that give no answer left out instead of counted as not
+    """Table 10: the central comparison with retries that give no answer left out instead of counted as not
     fixed or broken, and the largest change this makes to a main comparison of either pool."""
     shifts, rows = [], []
     for pool in ("thinking", "nonthinking"):
@@ -287,7 +319,7 @@ def no_answer_missing(retries: pd.DataFrame) -> list[dict]:
 
 
 def split(retries: pd.DataFrame) -> list[dict]:
-    """Appendix B, "where the 18.6 points go": a fix rate is (1 - repeat rate) x the share of the retries leaving the
+    """Appendix B, "Two parts of the cost": a fix rate is (1 - repeat rate) x the share of the retries leaving the
     shown answer that are correct, so the points the full attempt + note loses against the final response + note
     split into more repeats and less accurate retries. The split depends on whose accuracy weighs the repeats: the
     final response + note's, the full attempt + note's, or the average of the two splits."""
@@ -301,9 +333,9 @@ def split(retries: pd.DataFrame) -> list[dict]:
 
 
 def chat_lengths(retries: pd.DataFrame) -> list[dict]:
-    """Appendix B, chat history with the note: mean output tokens with the attempt kept as an earlier assistant turn
-    and pasted (the same attempts), and the share of retries that write at least half the median fresh retry of the
-    setting."""
+    """Appendix B, chat history with the note: mean output tokens (thousands) with the reasoning kept ("chat"), with it
+    dropped, and with the attempt pasted (the same attempts), and the share of retries that write at least half the
+    median fresh retry of the setting; for the larger models the tokens with the reasoning kept and dropped."""
     core = wrong_attempts(part(retries, "carry_core"))
     rows = []
     for s in CHAT_SETTINGS:
@@ -311,11 +343,16 @@ def chat_lengths(retries: pd.DataFrame) -> list[dict]:
         data = pd.concat([chat, core[core.attempt_id.isin(chat.attempt_id)]])
         half = core.n_output_tokens[(core.setting == s) & (core.condition_shown == "fresh")].median() / 2
         data = data.assign(long=data.n_output_tokens >= half)
-        for format_, condition in (("chat", CHAT[1]), ("pasted", "trace_verdict")):
+        for format_, condition in (("chat", CHAT[1]), ("dropped", CHAT[2]), ("pasted", "trace_verdict")):
             name = f"chat_lengths.{SHORT[s]}.{format_}"
             tokens = attempt_mean(data, condition, "n_output_tokens")
             rows += [{"name": f"{name}.tokens", "estimate": tokens / 1000},
                      {"name": f"{name}.long", "estimate": 100 * attempt_mean(data, condition, "long")}]  # fmt: skip
+    larger = part(retries, "stageD/E20scale/E20", list(LARGER_CHAT))
+    for s, name in LARGER_CHAT.items():
+        for format_, condition in (("chat", CHAT[1]), ("dropped", CHAT[2])):
+            tokens = mean_tokens(larger[larger.setting == s], condition)
+            rows.append({"name": f"chat_lengths.{name}.{format_}.tokens", "estimate": tokens / 1000})
     return rows
 
 
@@ -385,9 +422,7 @@ def unrelated_details(retries: pd.DataFrame) -> list[dict]:
              number("e32.minus_other_problem", pd.concat([e32, e22]), "fix", place, other),
              number("e32.repeat", e32, "repeat", place),
              number("e22.repeat", e22, "repeat", other),
-             {"name": "e32.tokens", "estimate": mean_tokens(e32, place) / 1000},
-             {"name": "e32.final_note.tokens", "estimate": mean_tokens(on, "final_verdict") / 1000},
-             {"name": "e22.tokens", "estimate": mean_tokens(e22, other) / 1000}]  # fmt: skip
+             {"name": "e32.final_note.tokens", "estimate": mean_tokens(on, "final_verdict") / 1000}]  # fmt: skip
     budgets = equal_budgets(data, "final_verdict", full=place)
     for s in THINKING:
         for name, scored in (("", data), ("equal_budgets.", budgets)):
@@ -418,6 +453,22 @@ def other_problem_checks(retries: pd.DataFrame, attempts: pd.DataFrame) -> list[
         rows.append(number(f"e22.other_answer_left_out.{w}", without, "fix", "other_item_trace_note", "trace_verdict",
                            weighting=w))  # fmt: skip
     return rows
+
+
+# A math answer written as a statement ('\max S=2', '88\,607'): the reasoning never states it in this form. It is the
+# rule of retry_prompt.edits.decorated, which cannot be imported without Math-Verify; tests/test_paper.py compares them.
+STATEMENT = r"=|\\(?:text|displaystyle|approx)|\\[,;:! ]"
+
+
+def never_mentioned(retries: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
+    """Appendix C, masked reasoning (E40): the attempts that were not masked although their answer can be, because the
+    reasoning never mentions it. The others left out are puzzles, one-character math answers and statements."""
+    ran = wrong_thinking(attempts)
+    ran = ran[ran.attempt_id.isin(part(retries, "stageC/E22").attempt_id)]
+    left = ran[~ran.attempt_id.isin(part(retries, "stageD/E40").attempt_id)]
+    answer = left.answer.str.strip()
+    no_mask = left.family.eq("math") & (answer.str.len().lt(2) | answer.str.contains(STATEMENT))
+    return [{"name": "masking.never_mentioned", "estimate": (~no_mask & left.family.ne("puzzle")).sum()}]
 
 
 EDITS = ["conclusion_redirected", "sentences_shuffled", "confidence_stripped", "confidence_added",
@@ -451,7 +502,7 @@ def edits(retries: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
 
 
 def adoption(retries: pd.DataFrame, attempts: pd.DataFrame) -> list[dict]:
-    """Table "adoption": how often a retry without the note gives an answer it was shown, how often a fresh retry
+    """Table 11: how often a retry without the note gives an answer it was shown, how often a fresh retry
     of the same attempt gives it anyway, and the difference (thinking). The own answer is the attempt's wrong answer
     (the repeat rate); another model's answers come from the text flags of the export."""
     core = part(retries, "carry_core")
@@ -485,6 +536,8 @@ def drag(retries: pd.DataFrame) -> list[dict]:
     rows = [number(f"drag.{c}", run, "fix", c) for c in ("cheng_direct", "cheng_1f", "cheng_2f")]
     for c in ("cheng_1f", "cheng_2f"):
         rows.append(number(f"drag.{c}.minus_direct", run, "fix", c, "cheng_direct"))
+    two_drafts = run[run.attempt_id.isin(run.attempt_id[run.condition_shown == "cheng_2f"])]
+    rows.append(number("drag.cheng_2f.direct", two_drafts, "fix", "cheng_direct"))
     none = run.outcome.eq("none").groupby(run.condition_shown).mean()
     return rows + [{"name": "drag.no_answer.min", "estimate": 100 * none.min()},
                    {"name": "drag.no_answer.max", "estimate": 100 * none.max()}]  # fmt: skip
@@ -507,7 +560,7 @@ SETTING_NAMES = {"qwen35_9b.think": "Qwen-T", "gemma4_26b.think": "Gemma-T", "gp
 
 
 def false_note_by_setting(retries: pd.DataFrame) -> list[dict]:
-    """Table "false note by setting": each condition's extra breaks over a fresh retry, per setting."""
+    """Table 12: each condition's extra breaks over a fresh retry, per setting."""
     rows = []
     for s in SEVEN:
         sample, scope = false_note_sample(retries, [s]), f"false_note.{SETTING_NAMES[s]}"
@@ -549,7 +602,7 @@ def true_and_false_note(retries: pd.DataFrame) -> list[dict]:
 
 
 def counting(retries: pd.DataFrame) -> list[dict]:
-    """Table "counting": the extra breaks of the answer only + note and the final response + note, and the gap
+    """Table 13: the extra breaks of the answer only + note and the final response + note, and the gap
     between them, when a retry without an answer counts as a break (as registered), is left out, or counts as no
     break (only moves to another answer count)."""
     rows = []
@@ -583,7 +636,7 @@ def reweighted(retries: pd.DataFrame) -> list[dict]:
 
 # ---- Appendix E: combining fixes and breaks ----------------------------------------------------------------------
 def frontier(retries: pd.DataFrame) -> list[dict]:
-    """Figure "frontier": per setting, each retry prompt's fixes on wrong attempts and kept correct attempts of the
+    """Figure 8: per setting, each retry prompt's fixes on wrong attempts and kept correct attempts of the
     false-note sample (the pooled points are the policy table's "fixed" and "kept"); and the breaks of the answer
     only + note minus those of the final response + note."""
     pooled = part(retries, "carry_falsefb")
@@ -599,7 +652,7 @@ def frontier(retries: pd.DataFrame) -> list[dict]:
 
 
 def retry_rules(retries: pd.DataFrame) -> list[dict]:
-    """Table "retry rules": fixes and output tokens (thousands) of one or two retries (thinking), and the tokens of
+    """Table 14: fixes and output tokens (thousands) of one or two retries (thinking), and the tokens of
     one retry with the final response + note as a share of a fresh retry's, repeated after a wrong one."""
     rows, tokens = [], {}
     for name, condition in (("fresh", "fresh"), ("final_note", "final_verdict")):
@@ -614,11 +667,31 @@ def retry_rules(retries: pd.DataFrame) -> list[dict]:
     return rows + [{"name": "retry_rules.final_note_tokens_share", "estimate": share}]
 
 
-def output_caps(retries: pd.DataFrame) -> list[dict]:
-    """Appendix E, output caps: breaks of a fresh retry and of the full attempt without the note at smaller caps."""
+def output_caps(retries: pd.DataFrame, first: pd.DataFrame) -> list[dict]:
+    """Appendix E, output caps: at smaller caps, the breaks of a fresh retry and of the full attempt without the note,
+    and the comparison at q = 1/4, over all first attempts or over those that finished within the cap themselves."""
     core = part(retries, "carry_core")
-    return [number(f"caps.{c}.{cap}", capped(core, cap), "break", c)
+    rows = [number(f"caps.{c}.{cap}", capped(core, cap), "break", c)
             for c in ("fresh", "trace") for cap in (4096, 8192, 16384)]  # fmt: skip
+    for cap in (32768, 16384):
+        rows += at_a_quarter(f"caps.{cap}", capped(retries, cap))
+    length = retries.attempt_id.map(first.set_index("attempt_id").n_output_tokens)
+    for cap in (16384, 8192, 4096):
+        rows += at_a_quarter(f"caps.{cap}.first_attempt_fits", capped(retries[length <= cap], cap))
+    return rows
+
+
+def at_a_quarter(name: str, retries: pd.DataFrame) -> list[dict]:
+    """The accuracy (Eq. 2) at q = 1/4 of the final response + note and of the full attempt + note, and the first
+    minus the second, with the number of wrong attempts."""
+    cells = policy_rates(retries, THINKING, ["final_note", "full_note"])
+    final, full = (
+        [accuracy(fix, brk, 0.25) for fix, brk in zip(*rates, strict=True)] for rates in cells.values()
+    )
+    lead = percent(f"{name}.final_minus_full", interval(final[0] - full[0], final[1] - full[1]))
+    wrong = wrong_attempts(part(retries, "carry_core")).attempt_id.nunique()
+    return [percent(f"{name}.final_note", interval(*final)), percent(f"{name}.full_note", interval(*full)),
+            {**lead, "attempts": wrong}]  # fmt: skip
 
 
 def summary_note(retries: pd.DataFrame) -> list[dict]:
@@ -684,7 +757,7 @@ def on_rejected(
 ) -> list[dict]:
     """Each retry prompt's accuracy on a verifier's rejected set: (1 - q) x its fixes on the rejected wrong attempts
     + q x the correct attempts it keeps, with `weights` (attempt id -> how many rejected first attempts it stands
-    for), the final response + note against the others (Appendix F, Table "verifiers"), and the shares q at which
+    for), the final response + note against the others (Appendix F, Table 15), and the shares q at which
     the full attempt + note would catch up with the final response + note and with a fresh retry on these rates
     (Appendix F, Rates on the rejected set)."""
     retries = retries[retries.attempt_id.isin(weights.index)]  # the attempts the verifier read
@@ -739,7 +812,7 @@ def verifiers(retries: pd.DataFrame, first: pd.DataFrame, attempts: pd.DataFrame
 
 
 def strata(retries: pd.DataFrame) -> list[dict]:
-    """Appendix F, Table "strata": the accuracy after one retry when one rejected attempt in four is correct, within
+    """Appendix F, Table 16: the accuracy after one retry when one rejected attempt in four is correct, within
     each difficulty level and task family, without the reasoning (final response + note) and with it."""
     core = part(retries, "carry_core")
     sample = false_note_sample(retries, THINKING)
@@ -817,7 +890,7 @@ SUMMARY_DOT = "#7E6BB0"  # the summary's lilac (Figure 1), darker
 
 
 def fig_frontier(n: pd.DataFrame):
-    """Figure "frontier": wrong attempts fixed under a true note against correct attempts kept under a false note,
+    """Figure 8: wrong attempts fixed under a true note against correct attempts kept under a false note,
     per retry prompt (thinking; grey: each setting), with lines of equal accuracy for three shares q."""
     prompts = ["fresh", "note_only", "answer_note", "final_note", "full_note"]
     fig, ax = plt.subplots(figsize=(COL_W, 2.55))
@@ -856,7 +929,7 @@ def fig_frontier(n: pd.DataFrame):
         ax.plot([0, 45], kept_, style, color=MUTED, linewidth=0.8, zorder=1)
         x_floor = (level - q * 52) / (1 - q)
         xl, yl = (x_floor, 52) if x_floor < 44 else (44, (level - (1 - q) * 44) / q)
-        ax.text(xl - 0.5, yl + 3.6, f"$q$ = {int(100 * q)}%", fontsize=FS, color=INK, ha="right",
+        ax.text(xl - 0.5, yl + 3.6, f"$q$ = {q}", fontsize=FS, color=INK, ha="right",
                 bbox=dict(facecolor="white", edgecolor="none", pad=0.6), zorder=3.5)  # fmt: skip
     ax.set_xlim(0, 45)
     ax.set_ylim(50, 101)
@@ -871,13 +944,15 @@ FIGURES = {"fig_frontier": fig_frontier}
 
 def numbers(retries: pd.DataFrame, first: pd.DataFrame, attempts: pd.DataFrame) -> pd.DataFrame:
     """Every number of this file by name, from the three released tables."""
-    rows = study_set(first, attempts) + scale_checks(retries, first) + verifiers(retries, first, attempts)
+    rows = study_set(first, attempts) + verifiers(retries, first, attempts)
+    rows += scale_checks(retries, first) + output_caps(retries, first)
     parts = (experiments, budget_below_cap, weightings, split, chat_lengths, placement, window_cuts)
     parts += (unrelated_details, drag, review_instruction)
     parts += (false_note_by_setting, wording, true_and_false_note, counting, reweighted)
-    parts += (frontier, retry_rules, output_caps, summary_note, strata, more_retries, feedback)
+    parts += (frontier, retry_rules, summary_note, strata, more_retries, feedback)
     rows += [row for compute in parts for row in compute(retries)]
-    parts = (no_summary, grading_misses, checks, other_problem_checks, edits, adoption, summary_checks)
+    parts = (no_summary, grading_misses, checks, other_problem_checks, never_mentioned, edits, adoption)
+    parts += (summary_checks,)
     rows += [row for compute in parts for row in compute(retries, attempts)]
     return pd.DataFrame(rows).set_index("name")
 
@@ -890,7 +965,7 @@ def main() -> None:
     tables = released()
     table = numbers(*tables)
     table.to_csv(args.out / "appendix_numbers.csv")
-    pooled = pd.DataFrame(policy(tables[0])).set_index("name")  # Figure 8 also shows the rates of Table 5
+    pooled = pd.DataFrame(policy(tables[0])).set_index("name")  # Figure 8 also shows the rates of Table 4
     draw(FIGURES, pd.concat([table, pooled]), args.out)
     print(f"{len(table)} numbers and {len(FIGURES)} figure -> {args.out}")
 
