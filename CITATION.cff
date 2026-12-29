@@ -14,3 +14,17 @@ authors:
   - family-names: Aydin
     given-names: Roland
     affiliation: "Saarland University; German Research Center for Artificial Intelligence (DFKI)"
+preferred-citation:
+  type: article
+  title: "Showing the Reasoning Hinders Correction: What a Language Model Should See When It Retries"
+  authors:
+    - family-names: Borjigin
+      given-names: Yiderigun
+    - family-names: Cyron
+      given-names: Christian J.
+    - family-names: Aydin
+      given-names: Roland
+  year: 2026
+  journal: "arXiv preprint arXiv:2612.44839"
+  doi: 10.48550/arXiv.2612.44839
+  url: "https://arxiv.org/abs/2612.44839"
